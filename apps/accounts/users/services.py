@@ -130,6 +130,7 @@ def update_account(actor, user_id, data: dict, request_id) -> User:
 
     email_changed = "email" in data and data["email"] != user.email
     new_scope = _scope_change(actor, user, roles_of(user), data)
+    before = {field: getattr(user, field) for field in data}
 
     with transaction.atomic():
         for field, value in data.items():
@@ -140,8 +141,24 @@ def update_account(actor, user_id, data: dict, request_id) -> User:
             # Un correo nuevo también sirve para iniciar sesión; las sesiones abiertas con el
             # anterior no deben seguir sirviendo.
             revoke_all_sessions(user)
+        _record_data_change(actor, user, before, request_id)
         _apply_scope(actor, user, new_scope, request_id)
     return user
+
+
+def _record_data_change(actor, user: User, before: dict, request_id) -> None:
+    """Deja en el historial qué datos de la cuenta cambiaron, ya normalizados, sin sus valores:
+    son datos personales y el historial no se puede borrar."""
+    changed = [field for field, value in before.items() if getattr(user, field) != value]
+    if not changed:
+        return
+    record_account_event(
+        AccountManagementEvent.EventType.ACCOUNT_UPDATED,
+        request_id,
+        actor=actor,
+        target_user=user,
+        changes={field: {} for field in sorted(changed)},
+    )
 
 
 def _scope_change(actor, user, roles, data: dict):

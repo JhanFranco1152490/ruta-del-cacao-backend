@@ -146,9 +146,9 @@ def create_farm(actor, data: dict) -> tuple[Farm, bool]:
     )
     if existing is not None:
         return _resent_farm(actor, existing, producer_id, data), False
-    if not reaches_all_farms(actor):
-        actor.farms.add(farm)
     record_farm_audit_event(farm=farm, actor=actor, action=FarmAuditEvent.Action.CREATED)
+    if not reaches_all_farms(actor):
+        actor.join_farm(farm)
     farm.allocated_area_hectares = Decimal("0")
     return farm, True
 

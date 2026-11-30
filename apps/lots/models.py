@@ -106,6 +106,7 @@ class LotAuditEvent(AuditEventBase):
     class Action(models.TextChoices):
         CREATED = "created", "Lote conformado"
         STATUS_CHANGED = "status_changed", "Estado del lote modificado"
+        QR_GENERATED = "qr_generated", "Código QR generado"
         DELETED = "deleted", "Lote eliminado"
 
     # El historial sobrevive al lote y a quien actuó: al eliminar un lote conformado por error,

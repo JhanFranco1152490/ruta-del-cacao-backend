@@ -46,7 +46,7 @@ SOURCE = AuditSource(
     describe=describe,
     actions=audit_actions(
         LotAuditEvent.Action.choices,
-        added=(LotAuditEvent.Action.CREATED,),
+        added=(LotAuditEvent.Action.CREATED, LotAuditEvent.Action.QR_GENERATED),
         removed=(LotAuditEvent.Action.DELETED,),
     ),
 )

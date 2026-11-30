@@ -13,7 +13,7 @@ EXPECTED = {
     "input": (["created"], ["updated", "status_changed"], ["deleted"]),
     "activity": (["created"], ["updated", "completed"], ["deleted"]),
     "harvest": (["created"], ["updated"], ["deleted"]),
-    "lot": (["created"], ["status_changed"], ["deleted"]),
+    "lot": (["created", "qr_generated"], ["status_changed"], ["deleted"]),
     "facility": (["created"], ["updated", "status_changed", "occupied", "released"], ["deleted"]),
     "fermentation": (
         ["started", "turn_created"],
@@ -37,6 +37,7 @@ EXPECTED = {
     "account": (
         ["account_created"],
         [
+            "account_updated",
             "account_activated",
             "account_deactivated",
             "account_reactivated",

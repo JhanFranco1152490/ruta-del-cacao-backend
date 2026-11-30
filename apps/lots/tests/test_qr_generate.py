@@ -7,11 +7,12 @@ import pytest
 from apps.accounts.system_roles import FOREMAN, get_system_role
 from apps.accounts.tests.factories import UserFactory
 from apps.accounts.tests.role_helpers import grant_role, make_producer_owner
+from apps.common.contracts.audit_log import audit_source
 from apps.farms.tests.factories import FarmFactory
 from apps.harvests.tests.factories import HarvestFactory, characterized_plot
 from apps.lots.choices import LotStatus
 from apps.lots.exceptions import LotNotClassified, LotNotFound, LotQrAlreadyExists
-from apps.lots.models import LotQrCode
+from apps.lots.models import LotAuditEvent, LotQrCode
 from apps.lots.services.qr import generate_lot_qr
 from apps.lots.tests.factories import LotFactory
 from apps.producers.tests.factories import ProducerFactory
@@ -113,3 +114,26 @@ def test_an_employee_of_the_farm_generates_it(estate):
 def test_a_lot_that_does_not_exist_is_not_found(estate):
     with pytest.raises(LotNotFound):
         generate_lot_qr(estate.owner, uuid.uuid4())
+
+
+def test_generating_it_is_kept_in_the_history_of_the_lot(estate):
+    lot = estate.lot()
+
+    generate_lot_qr(estate.owner, lot.pk)
+
+    [event] = LotAuditEvent.objects.filter(lot_ref=lot.pk)
+    assert (event.action, event.actor) == ("qr_generated", estate.owner)
+    assert event.producer_ref == estate.producer.pk
+    [entry] = audit_source("lot").describe([event.pk])
+    assert (entry.record_label, entry.action_label) == (lot.code, "Código QR generado")
+    assert entry.changes == ()
+
+
+def test_a_second_attempt_records_nothing(estate):
+    lot = estate.lot()
+    generate_lot_qr(estate.owner, lot.pk)
+
+    with pytest.raises(LotQrAlreadyExists):
+        generate_lot_qr(estate.owner, lot.pk)
+
+    assert LotAuditEvent.objects.filter(lot_ref=lot.pk).count() == 1

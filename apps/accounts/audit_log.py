@@ -23,7 +23,21 @@ EventType = AccountManagementEvent.EventType
 ROLE_EVENTS = (EventType.ROLE_CREATED, EventType.ROLE_UPDATED, EventType.ROLE_DELETED)
 ACCOUNT_EVENTS = tuple(value for value in EventType.values if value not in ROLE_EVENTS)
 
-ACCOUNT_LABELS = {"roles": "Roles", "all_farms": "Alcanza todas las fincas", "farms": "Fincas"}
+# Los datos de la cuenta, de los que solo se dice que cambiaron.
+PERSONAL_LABELS = {
+    "first_name": "Nombres",
+    "last_name": "Apellidos",
+    "document_type": "Tipo de documento",
+    "identity_document": "Número de documento",
+    "email": "Correo",
+    "phone": "Teléfono",
+}
+ACCOUNT_LABELS = {
+    **PERSONAL_LABELS,
+    "roles": "Roles",
+    "all_farms": "Alcanza todas las fincas",
+    "farms": "Fincas",
+}
 ACCOUNT_KINDS = {"all_farms": KIND_BOOL}
 ROLE_LABELS = {
     "name": "Nombre",
@@ -100,7 +114,9 @@ def describe_accounts(ids):
                 # El nombre se lee de la cuenta: el historial no guarda datos personales.
                 record_label=full_name(target) if target is not None else "Cuenta eliminada",
                 record_deleted=target is None,
-                changes=audit_changes(changes, labels=ACCOUNT_LABELS, kinds=ACCOUNT_KINDS),
+                changes=audit_changes(
+                    changes, labels=ACCOUNT_LABELS, kinds=ACCOUNT_KINDS, personal=PERSONAL_LABELS
+                ),
             )
         )
     return entries

@@ -7,15 +7,21 @@ El rol dice qué puede hacer una cuenta; el alcance dice dónde. Cada rol limita
 (por ejemplo, vecinas), o en todas.
 """
 
+import uuid
+
+from django.db import transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.common.audit import field_changes
 from apps.common.contracts.farm_change_guards import PendingWork, pending_work
 from apps.common.ownership import reaches_all_farms
 from apps.common.roles import is_employee
 
+from ..events import record_account_event
 from ..exceptions import AccountHasPendingWork, RoleScopeConflict
-from ..models import Role, User
+from ..models import AccountManagementEvent, Role, User
 from ..system_roles import ADMINISTRATOR, PRODUCER
+from .history import scope_values
 
 SCOPE_REQUIRED = "Indica en qué fincas trabaja o marca todas las fincas."
 SCOPE_AND_FARMS = "Elige todas las fincas o fincas específicas, no las dos."
@@ -187,3 +193,17 @@ def accounts_breaking(role, scope) -> int:
     if scope == Role.FarmScope.ONE:
         return sum(1 for holder in holders if holder.all_farms or len(holder.farms.all()) != 1)
     return 0
+
+
+@transaction.atomic
+def join_farm(user: User, farm) -> None:
+    """El empleado que registra una finca queda asignado a ella: sin eso no podría consultarla."""
+    before = scope_values(user)
+    user.farms.add(farm)
+    record_account_event(
+        AccountManagementEvent.EventType.ACCOUNT_FARM_CHANGED,
+        uuid.uuid4(),
+        actor=user,
+        target_user=user,
+        changes=field_changes(before, scope_values(user)),
+    )

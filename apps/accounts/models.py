@@ -81,6 +81,13 @@ class User(AbstractUser):
     def __str__(self):
         return self.email
 
+    def join_farm(self, farm) -> None:
+        """Suma a las fincas de la cuenta la que ella misma registró y lo deja en su historial. Lo
+        llama fincas, por este método y sin importar esta app."""
+        from .users.farm_assignment import join_farm
+
+        join_farm(self, farm)
+
 
 class Role(models.Model):
     """Un rol es un grupo de Django con dueño: quién lo creó y si puede tocarse.
@@ -205,6 +212,7 @@ class AccountManagementEvent(models.Model):
 
     class EventType(models.TextChoices):
         ACCOUNT_CREATED = "account_created", "Cuenta creada"
+        ACCOUNT_UPDATED = "account_updated", "Cuenta actualizada"
         ACCOUNT_ACTIVATED = "account_activated", "Cuenta activada"
         ACCOUNT_DEACTIVATED = "account_deactivated", "Cuenta desactivada"
         ACCOUNT_REACTIVATED = "account_reactivated", "Cuenta reactivada"
@@ -235,7 +243,8 @@ class AccountManagementEvent(models.Model):
     # registro se elimine y su relación quede vacía.
     producer_ref = models.UUIDField(null=True, blank=True, editable=False)
     # El valor anterior y el nuevo de cada campo que cambió (`field_changes`), sin datos
-    # personales. Vacío en los eventos guardados antes de que el historial los tuviera.
+    # personales: un dato personal queda solo con su nombre. Vacío en los eventos guardados antes
+    # de que el historial los tuviera.
     changes = models.JSONField(default=dict, blank=True)
 
     class Meta:

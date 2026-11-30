@@ -342,6 +342,12 @@ def test_a_warehouse_never_used_is_deleted_and_its_history_stays(auth_client, ow
     assert not Warehouse.objects.filter(pk=warehouse.pk).exists()
     event = WarehouseAuditEvent.objects.get(warehouse_ref=warehouse.pk, action="deleted")
     assert (event.warehouse, event.warehouse_name) == (None, "Bodega principal")
+    # Lo que tenía, para saber qué se eliminó.
+    assert event.changes == {
+        "name": {"before": "Bodega principal", "after": None},
+        "is_active": {"before": True, "after": None},
+    }
+    assert event.changed_fields == []
 
 
 def test_a_warehouse_that_received_a_lot_cannot_be_deleted(auth_client, owner, warehouse):

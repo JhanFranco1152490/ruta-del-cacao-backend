@@ -153,6 +153,19 @@ def test_a_creation_and_a_deletion_keep_the_empty_side():
     assert (deleted[0].before, deleted[0].after) == ("120.5", None)
 
 
+def test_a_field_that_went_from_empty_to_empty_does_not_come_out():
+    stored = {
+        "notes": {"before": None, "after": ""},
+        "detail": {"before": "", "after": None},
+        "count": {"before": None, "after": 0},
+        "flag": {"before": None, "after": False},
+    }
+
+    fields = [change.field for change in audit_changes(stored, labels=LABELS)]
+
+    assert fields == ["count", "flag"]
+
+
 def test_the_changes_follow_the_order_of_the_labels_and_then_the_name():
     stored = {
         "zone": {"before": 1, "after": 2},

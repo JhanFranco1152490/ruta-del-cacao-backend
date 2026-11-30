@@ -77,6 +77,9 @@ KIND_DATETIME = "datetime"
 KIND_BOOL = "bool"
 KINDS = (KIND_TEXT, KIND_NUMBER, KIND_DATE, KIND_DATETIME, KIND_BOOL)
 
+# Lo que no es un valor: 0 y False sí lo son.
+EMPTY_VALUES = (None, "")
+
 
 @dataclass(frozen=True)
 class AuditChange:
@@ -200,7 +203,8 @@ def audit_changes(
     con nombre en `names` sale por su nombre; uno que ya no tiene nombre, tal cual. Un campo de
     `personal` sale sin valores; uno de `not_shown`, también (se sabe que cambió, pero no se
     muestra); uno que solo está en `changed_fields` (un evento guardado sin valores), como no
-    registrado. Los de `skip` no salen. Van en el orden de `labels` y después por nombre.
+    registrado. Los de `skip` no salen, ni uno que pasó de vacío a vacío (un alta sin notas). Van
+    en el orden de `labels` y después por nombre.
     """
     kinds = kinds or {}
     names = names or {}
@@ -224,6 +228,8 @@ def audit_changes(
             )
             continue
         values = stored[field]
+        if values.get("before") in EMPTY_VALUES and values.get("after") in EMPTY_VALUES:
+            continue
         translate = names.get(field)
         if translate is not None:
             before, after = (_named(translate, values.get(side)) for side in ("before", "after"))

@@ -19,12 +19,14 @@ def record_input_audit_event(
     before: dict | None = None,
 ) -> AgriculturalInputAuditEvent:
     """Deja un evento con, por cada campo cambiado, su valor anterior y nuevo. Sin `before`
-    (el alta), cada anterior es `None`."""
+    (el alta), cada anterior es `None`. Una eliminación no cambia campos: guarda en `before` los
+    que el registro tenía, con el nuevo vacío."""
     fields = sorted(set(changed_fields))
+    deleted = action == AgriculturalInputAuditEvent.Action.DELETED
     changes = field_changes(
         before or {},
         {name: getattr(item, name) for name in fields},
-        fields=fields,
+        fields=(before or {}) if deleted else fields,
         decimal_places=DECIMAL_PLACES,
     )
     return AgriculturalInputAuditEvent.record(

@@ -29,6 +29,11 @@ def record_buyer_audit_event(
     """Deja el evento con los nombres de los campos que cambiaron y el valor anterior y nuevo de
     los que no son datos personales."""
     changed_fields = list(changed_fields)
+    if action == BuyerAuditEvent.Action.CREATED:
+        # Lo que quedó vacío en un alta no cambió: la bitácora diría que alguien lo escribió.
+        changed_fields = [
+            name for name in changed_fields if getattr(buyer, name) not in (None, "")
+        ]
     return BuyerAuditEvent.record(
         buyer=buyer,
         buyer_ref=buyer.pk,

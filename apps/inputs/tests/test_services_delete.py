@@ -31,6 +31,10 @@ def test_deletes_an_unused_input_and_keeps_its_history(member):
     ]
     deleted = history.get(action="deleted")
     assert (deleted.input_id, deleted.input_name, deleted.actor_id) == (None, "Urea 2", member.pk)
+    # Lo que tenía, para saber qué se eliminó.
+    assert deleted.changes["name"] == {"before": "Urea 2", "after": None}
+    assert {"input_type", "unit", "is_active"} <= set(deleted.changes)
+    assert deleted.changed_fields == []
 
 
 def test_a_stale_version_does_not_delete(member):

@@ -20,3 +20,10 @@ class PostharvestParametersConfig(AppConfig):
         register_fermentation_parameters(current_fermentation_parameters)
         # Lo que esta app elimina cuando se elimina un productor creado por error.
         register_dependent(parameters_dependent)
+
+        # Su historial, en la bitácora de cambios.
+        from apps.common.contracts.audit_log import register_audit_source
+
+        from .audit_log import SOURCE
+
+        register_audit_source("postharvest_parameters", SOURCE)

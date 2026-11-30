@@ -17,6 +17,7 @@ from ..exceptions import AccountHasActivity, AccountNotFound, NotActivationPendi
 from ..models import AccountManagementEvent, User
 from ..system_roles import PRODUCER
 from .activation import send_activation
+from .history import deleted_changes
 from .services import is_producer_account, managed_account
 
 # El permiso con que se cambia el estado de un productor (HU-02); esta app no importa la de
@@ -113,6 +114,8 @@ def delete_account(actor, user_id, request_id) -> None:
         if locked.last_login is not None:
             raise AccountHasActivity()
         user_ref = locked.pk
+        producer_ref = locked.producer_id
+        changes = deleted_changes(locked)
         try:
             with transaction.atomic():
                 locked.delete()
@@ -123,6 +126,9 @@ def delete_account(actor, user_id, request_id) -> None:
             request_id,
             actor=actor,
             target_user_ref=user_ref,
+            # La cuenta ya no existe: su productor y lo que tenía se pasan desde lo que se leyó.
+            producer_ref=producer_ref,
+            changes=changes,
         )
 
 

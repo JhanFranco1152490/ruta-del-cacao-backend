@@ -71,7 +71,13 @@ class HealthEvidenceAuditEvent(models.Model):
     )
     action = models.CharField(max_length=16, choices=Action.choices)
     occurred_at = models.DateTimeField(auto_now_add=True)
+    # El productor de la actividad, copiado al registrar: el evento sigue en la bitácora aunque la
+    # actividad se elimine.
+    producer_ref = models.UUIDField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-occurred_at"]
+        indexes = [
+            models.Index(fields=["producer_ref", "occurred_at"], name="health_evidence_prod_idx")
+        ]
         default_permissions = ()

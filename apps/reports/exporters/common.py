@@ -2,9 +2,10 @@
 una celda de texto."""
 
 import unicodedata
-from decimal import Decimal
 
 from django.utils import timezone
+
+from apps.common.formatting import format_number, with_thousands
 
 from ..report import ASSOCIATION, DATE, KG, MONEY, PCT
 
@@ -54,16 +55,11 @@ def display(value, kind: str) -> str:
     if value is None:
         return ""
     if kind in (KG, PCT):
-        return _thousands(f"{Decimal(value):,.1f}")
+        return format_number(value, 1)
     if kind == MONEY:
-        return "$ " + _thousands(f"{value:,}")
+        return "$ " + with_thousands(f"{value:,}")
     if kind == DATE:
         return value.strftime("%d/%m/%Y")
     if isinstance(value, int):
-        return _thousands(f"{value:,}")
+        return with_thousands(f"{value:,}")
     return str(value)
-
-
-def _thousands(text: str) -> str:
-    # Del formato de Python (1,250.5) al colombiano (1.250,5).
-    return text.replace(",", "_").replace(".", ",").replace("_", ".")

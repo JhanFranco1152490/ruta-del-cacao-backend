@@ -8,6 +8,7 @@ from ..exceptions import InputHasRecords, InputNotFound, StaleInputVersion
 from ..models import AgriculturalInput, AgriculturalInputAuditEvent
 from ..usage import is_used
 from .audit import record_input_audit_event
+from .create import CONTENT_FIELDS
 from .farm_scope import ensure_can_change
 
 
@@ -32,7 +33,10 @@ def remove_input(item: AgriculturalInput, actor) -> None:
     if is_used(item):
         raise InputHasRecords()
     record_input_audit_event(
-        item=item, actor=actor, action=AgriculturalInputAuditEvent.Action.DELETED
+        item=item,
+        actor=actor,
+        action=AgriculturalInputAuditEvent.Action.DELETED,
+        before={name: getattr(item, name) for name in CONTENT_FIELDS},
     )
     try:
         # Sin movimientos, sus existencias solo decían en qué fincas estaba: se van con él.

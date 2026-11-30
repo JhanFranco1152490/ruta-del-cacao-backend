@@ -22,6 +22,7 @@ from ..models import AccountManagementEvent, User
 from ..system_roles import ADMINISTRATOR, PRODUCER, get_system_role
 from .activation import send_activation
 from .farm_assignment import scope_for_new_account
+from .history import created_changes
 from .services import (
     PERSONAL_FIELDS,
     forbid_fields,
@@ -147,6 +148,7 @@ def create_account(actor, data: dict, request_id) -> CreatedAccount:
             request_id,
             actor=actor,
             target_user=user,
+            changes=created_changes(user),
         )
 
     activation_email_sent = send_activation(user)
@@ -175,6 +177,7 @@ def create_producer_account_automatically(producer) -> None:
         AccountManagementEvent.EventType.ACCOUNT_CREATED,
         uuid.uuid4(),
         target_user=user,
+        changes=created_changes(user),
     )
     transaction.on_commit(lambda: send_activation(user))
 
@@ -203,6 +206,7 @@ def create_first_administrator(data: dict) -> User:
             AccountManagementEvent.EventType.ACCOUNT_CREATED,
             uuid.uuid4(),
             target_user=user,
+            changes=created_changes(user),
         )
     send_activation(user)
     return user

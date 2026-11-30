@@ -37,9 +37,11 @@ from .catalog import (
 from .evidence import seed_evidence
 from .lot_dates import align_lot_dates
 from .operations import seed_operations
+from .operator_farm import seed_operator_farm
 from .parameters import seed_drying_parameters
 from .qr_codes import seed_lot_qr_codes
 from .sales import seed_sales
+from .season import seed_season
 from .second_producer import seed_second_producer
 
 METRES_PER_DEGREE_OF_LATITUDE = 110_600
@@ -83,9 +85,12 @@ def seed_demo_data() -> SeedReport:
         report.operations = seed_operations(owner, _restore_account)
         report.operations += seed_drying_parameters(owner)
         report.operations += seed_buyers(owner, _restore_account)
+        # Antes de las ventas de hoy: así los números de venta siguen sus fechas.
+        report.operations += seed_season(owner)
         report.operations += seed_sales(owner)
         report.operations += seed_lot_qr_codes(owner)
         report.operations += seed_second_producer()
+        report.operations += seed_operator_farm(owner)
         foreman = User.objects.get(email=DEMO_FOREMAN_EMAIL)
         report.operations += seed_evidence(owner, foreman)
         report.operations += seed_audit_log(owner, foreman)

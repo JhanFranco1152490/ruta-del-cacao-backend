@@ -2,8 +2,8 @@
 registrada a Exportadora Andina de Cacao sin soporte (para que la lista y la franja de cifras
 tengan más de una fila y se vea una venta que aún lo espera) y una anulada, hechas por el
 Comercializador con los servicios de ventas, sobre los lotes que deja la bodega. Se crean una sola
-vez: si la finca ya tiene ventas, no se tocan. Lo que venden deja existencias para registrar otra
-en vivo.
+vez: si la finca ya tiene ventas, sin contar las de meses anteriores (`season.py`), no se tocan.
+Lo que venden deja existencias para registrar otra en vivo.
 """
 
 from decimal import Decimal
@@ -18,7 +18,7 @@ from apps.sales.models import Sale
 from apps.sales.services import attach_invoice, create_sale, void_sale
 from apps.warehouse.models import StockBalance
 
-from .catalog import DEMO_FARM, DEMO_SALES_MANAGER_EMAIL
+from .catalog import DEMO_FARM, DEMO_SALES_MANAGER_EMAIL, SEASON_SALE_NOTE
 
 # Un PDF mínimo pero válido, para que el soporte se vea en la ficha de la venta.
 DEMO_INVOICE = (
@@ -32,7 +32,9 @@ DEMO_INVOICE = (
 def seed_sales(owner: User) -> list[str]:
     manager = User.objects.filter(email__iexact=DEMO_SALES_MANAGER_EMAIL).first()
     farm = Farm.objects.filter(producer=owner.producer, name=DEMO_FARM).first()
-    if manager is None or farm is None or Sale.objects.filter(farm=farm).exists():
+    if manager is None or farm is None:
+        return []
+    if Sale.objects.filter(farm=farm).exclude(notes=SEASON_SALE_NOTE).exists():
         return []
     registered = _registered_sale(manager, owner, farm)
     without_invoice = _sale_without_invoice(manager, owner, farm, registered)

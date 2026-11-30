@@ -27,7 +27,7 @@ from apps.warehouse.services.moves import move_stock
 from apps.warehouse.services.warehouses import create_warehouse
 
 from .catalog import DEMO_QUALITY_EMAIL
-from .quality import QUALITY_DRY_KG, _dried_lot, _evaluate, _version
+from .quality import QUALITY_LOT_KG, _dried_lot, _evaluate, _version
 
 WAREHOUSE_NAME = "Bodega principal"
 WAREHOUSE_NAME_NORMALIZED = "bodegaprincipal"
@@ -133,16 +133,29 @@ def _stored_lots(owner, foreman, inspector, plot, warehouse) -> list[str]:
 
 
 def _classified_lot(
-    owner, foreman, inspector, plot, *, harvest_days_ago, grades=("100.0", "14.0")
+    owner,
+    foreman,
+    inspector,
+    plot,
+    *,
+    harvest_days_ago,
+    grades=("100.0", "14.0"),
+    weight=QUALITY_LOT_KG,
 ) -> Lot | None:
-    """Una cosecha seca, evaluada y clasificada sin descarte. Sin cajón o sin marquesina libres, no
-    se crea."""
-    lot = _dried_lot(owner, foreman, plot, harvest_days_ago=harvest_days_ago)
+    """Una cosecha seca, evaluada y clasificada sin descarte: su peso seco es la suma de los dos
+    calibres. Sin cajón o sin marquesina libres, no se crea."""
+    g1, g2 = Decimal(grades[0]), Decimal(grades[1])
+    lot = _dried_lot(
+        owner,
+        foreman,
+        plot,
+        harvest_days_ago=harvest_days_ago,
+        weight=weight,
+        dry_weight=g1 + g2,
+    )
     if lot is None:
         return None
     _evaluate(inspector, lot, "80.0", "2.0", "4.0")
-    g1, g2 = Decimal(grades[0]), Decimal(grades[1])
-    assert g1 + g2 == QUALITY_DRY_KG
     classify_lot(
         inspector,
         lot.pk,
@@ -168,9 +181,16 @@ def _stored_lot(
     harvest_days_ago,
     grades=("100.0", "14.0"),
     location="Estante 1",
+    weight=QUALITY_LOT_KG,
 ) -> Lot | None:
     lot = _classified_lot(
-        owner, foreman, inspector, plot, harvest_days_ago=harvest_days_ago, grades=grades
+        owner,
+        foreman,
+        inspector,
+        plot,
+        harvest_days_ago=harvest_days_ago,
+        grades=grades,
+        weight=weight,
     )
     if lot is None:
         return None

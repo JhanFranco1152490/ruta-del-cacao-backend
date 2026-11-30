@@ -4,7 +4,6 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from apps.common.audit import field_changes
-from apps.common.contracts import audit_log
 from apps.common.contracts.audit_log import (
     AUDIT_RECORD_TYPES,
     RECORD_TYPE_LABELS,
@@ -20,6 +19,7 @@ from apps.common.contracts.audit_log import (
     local_day_bounds,
     register_audit_actors,
     register_audit_source,
+    registry,
 )
 from apps.common.contracts.sources import SourceRegistry
 
@@ -29,10 +29,8 @@ LABELS = {"green_weight_kg": "Peso en verde (kg)", "collector_id": "Recolector"}
 
 @pytest.fixture
 def empty_registries(monkeypatch):
-    monkeypatch.setattr(
-        audit_log, "_sources", SourceRegistry("de la bitácora", AUDIT_RECORD_TYPES)
-    )
-    monkeypatch.setattr(audit_log, "_actors", None)
+    monkeypatch.setattr(registry, "_sources", SourceRegistry("de la bitácora", AUDIT_RECORD_TYPES))
+    monkeypatch.setattr(registry, "_actors", None)
 
 
 def _source():

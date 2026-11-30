@@ -11,8 +11,14 @@ class HealthConfig(AppConfig):
         from apps.common.contracts.activity_details import register_activity_details
         from apps.common.contracts.alerts import register_evaluator
 
+        # El historial de las fotos de evidencia, en la bitácora de cambios.
+        from apps.common.contracts.audit_log import register_audit_source
+
         from .alerts import evaluate
+        from .audit_log import SOURCE
         from .serializers import ActivityMonitoringSerializer, ControlOfSerializer
+
+        register_audit_source("evidence", SOURCE)
 
         # Los avisos de los controles que alguien pidió y nadie atendió.
         register_evaluator("health", evaluate)

@@ -82,12 +82,7 @@ def attach_evidence(actor, activity_id, data: dict):
     # El nombre en el almacenamiento es del servidor: nunca el que mandó el cliente.
     evidence.file.save(f"evidence/{evidence.pk}.{file_format.extension}", uploaded, save=False)
     evidence.save(force_insert=True)
-    HealthEvidenceAuditEvent.objects.create(
-        evidence_ref=evidence.pk,
-        activity_ref=activity.pk,
-        actor=actor,
-        action=HealthEvidenceAuditEvent.Action.UPLOADED,
-    )
+    _record_event(activity.pk, evidence.pk, actor, HealthEvidenceAuditEvent.Action.UPLOADED)
     return evidence, True
 
 
@@ -143,13 +138,21 @@ def delete_evidence(actor, evidence_id) -> None:
     storage, name = evidence.file.storage, evidence.file.name
     evidence_ref = evidence.pk
     evidence.delete()
+    _record_event(activity_ref, evidence_ref, actor, HealthEvidenceAuditEvent.Action.DELETED)
+    transaction.on_commit(lambda: storage.delete(name))
+
+
+def _record_event(activity_ref, evidence_ref, actor, action) -> None:
+    producer_ref = AgriculturalActivity.objects.values_list(
+        "plot__farm__producer_id", flat=True
+    ).get(pk=activity_ref)
     HealthEvidenceAuditEvent.objects.create(
         evidence_ref=evidence_ref,
         activity_ref=activity_ref,
+        producer_ref=producer_ref,
         actor=actor,
-        action=HealthEvidenceAuditEvent.Action.DELETED,
+        action=action,
     )
-    transaction.on_commit(lambda: storage.delete(name))
 
 
 def _locked_evidence(actor, evidence_id):

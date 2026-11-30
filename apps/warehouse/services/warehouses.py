@@ -121,7 +121,10 @@ def remove_warehouse(warehouse: Warehouse, actor) -> None:
     if is_used(warehouse):
         raise WarehouseHasRecords()
     record_warehouse_event(
-        warehouse=warehouse, actor=actor, action=WarehouseAuditEvent.Action.DELETED
+        warehouse=warehouse,
+        actor=actor,
+        action=WarehouseAuditEvent.Action.DELETED,
+        before={name: getattr(warehouse, name) for name in CONTENT_FIELDS},
     )
     try:
         warehouse.delete()

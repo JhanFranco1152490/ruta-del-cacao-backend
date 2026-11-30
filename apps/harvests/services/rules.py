@@ -7,6 +7,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.utils import timezone
 
 from apps.common.contracts.assignable import assignable_person
+from apps.common.formatting import month_and_year
 
 from ..exceptions import (
     CollectorNotAvailable,
@@ -17,20 +18,6 @@ from ..exceptions import (
 )
 
 ADD_PERMISSION = "harvests.add_harvest"
-MONTHS = (
-    "enero",
-    "febrero",
-    "marzo",
-    "abril",
-    "mayo",
-    "junio",
-    "julio",
-    "agosto",
-    "septiembre",
-    "octubre",
-    "noviembre",
-    "diciembre",
-)
 # Una finca bien manejada da del orden de 1.000 a 2.000 kg de grano seco por hectárea al año
 # (2.500 a 5.000 en baba), repartidos en muchas recolecciones. Este tope queda muy por encima de
 # una recolección real y atrapa un error de digitación, como un cero de más.
@@ -77,11 +64,10 @@ def check_date(harvest_date: date, planting) -> None:
     if harvest_date > timezone.localdate():
         raise InvalidHarvest("harvest_date", "La fecha no puede ser futura.")
     if planting is not None and harvest_date < planting.planting_date:
-        month = MONTHS[planting.planting_date.month - 1]
         raise InvalidHarvest(
             "harvest_date",
             f"La fecha es anterior a la siembra de {planting.variety.name} en esta parcela "
-            f"({month} de {planting.planting_date.year}).",
+            f"({month_and_year(planting.planting_date)}).",
         )
 
 

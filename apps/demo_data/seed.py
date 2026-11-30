@@ -24,14 +24,17 @@ from apps.plots.services import create_plot
 from apps.producers.models import Producer
 from apps.producers.services import change_producer_status, create_producer
 
+from .audit_log import seed_audit_log
 from .buyers import seed_buyers
 from .catalog import (
     DEMO_ADMIN,
+    DEMO_FOREMAN_EMAIL,
     DEMO_PASSWORD,
     DEMO_PRODUCER_EMAIL,
     NORTE_DE_SANTANDER,
     PRODUCERS,
 )
+from .evidence import seed_evidence
 from .lot_dates import align_lot_dates
 from .operations import seed_operations
 from .parameters import seed_drying_parameters
@@ -83,6 +86,9 @@ def seed_demo_data() -> SeedReport:
         report.operations += seed_sales(owner)
         report.operations += seed_lot_qr_codes(owner)
         report.operations += seed_second_producer()
+        foreman = User.objects.get(email=DEMO_FOREMAN_EMAIL)
+        report.operations += seed_evidence(owner, foreman)
+        report.operations += seed_audit_log(owner, foreman)
         # Al final: los lotes de todas las partes ya están conformados y fermentados.
         report.operations += align_lot_dates()
     _notify_alerts()

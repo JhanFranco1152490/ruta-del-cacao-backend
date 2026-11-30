@@ -6,6 +6,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Prefetch, QuerySet
 from rest_framework.exceptions import ValidationError
 
+from apps.common.audit import field_changes
 from apps.common.validators import strip_document_separators
 
 from ..access import roles_of
@@ -28,6 +29,7 @@ from ..models import (
 from ..scope import visible_roles, visible_users
 from ..system_roles import ADMINISTRATOR, PRODUCER
 from .farm_assignment import change_scope, keeps_scope_for
+from .history import role_names, scope_values
 
 # El alcance no se envió: distinto de enviarlo vacío, que lo quita.
 SCOPE_NOT_SENT = object()
@@ -128,6 +130,7 @@ def update_account(actor, user_id, data: dict, request_id) -> User:
 
     email_changed = "email" in data and data["email"] != user.email
     new_scope = _scope_change(actor, user, roles_of(user), data)
+    before = {field: getattr(user, field) for field in data}
 
     with transaction.atomic():
         for field, value in data.items():
@@ -138,8 +141,24 @@ def update_account(actor, user_id, data: dict, request_id) -> User:
             # Un correo nuevo también sirve para iniciar sesión; las sesiones abiertas con el
             # anterior no deben seguir sirviendo.
             revoke_all_sessions(user)
+        _record_data_change(actor, user, before, request_id)
         _apply_scope(actor, user, new_scope, request_id)
     return user
+
+
+def _record_data_change(actor, user: User, before: dict, request_id) -> None:
+    """Deja en el historial qué datos de la cuenta cambiaron, ya normalizados, sin sus valores:
+    son datos personales y el historial no se puede borrar."""
+    changed = [field for field, value in before.items() if getattr(user, field) != value]
+    if not changed:
+        return
+    record_account_event(
+        AccountManagementEvent.EventType.ACCOUNT_UPDATED,
+        request_id,
+        actor=actor,
+        target_user=user,
+        changes={field: {} for field in sorted(changed)},
+    )
 
 
 def _scope_change(actor, user, roles, data: dict):
@@ -156,11 +175,12 @@ def _apply_scope(actor, user: User, new_scope, request_id) -> None:
     if new_scope is None:
         return
     all_farms, farms = new_scope
+    before = scope_values(user)
     if user.all_farms != all_farms:
         user.all_farms = all_farms
         user.save(update_fields=["all_farms"])
     user.farms.set(farms)
-    _record_farm_change(actor, user, request_id)
+    _record_farm_change(actor, user, request_id, field_changes(before, scope_values(user)))
 
 
 def set_account_roles(
@@ -191,21 +211,24 @@ def set_account_roles(
         )
 
     with transaction.atomic():
+        before = role_names(user)
         user.groups.set(role.group for role in roles)
         record_account_event(
             AccountManagementEvent.EventType.ACCOUNT_ROLES_CHANGED,
             request_id,
             actor=actor,
             target_user=user,
+            changes=field_changes({"roles": before}, {"roles": role_names(user)}),
         )
         _apply_scope(actor, user, new_scope, request_id)
     return user
 
 
-def _record_farm_change(actor, user: User, request_id) -> None:
+def _record_farm_change(actor, user: User, request_id, changes: dict) -> None:
     record_account_event(
         AccountManagementEvent.EventType.ACCOUNT_FARM_CHANGED,
         request_id,
         actor=actor,
         target_user=user,
+        changes=changes,
     )

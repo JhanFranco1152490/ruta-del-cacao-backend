@@ -1,9 +1,10 @@
 from django.db import transaction
 
 from ..exceptions import LotNotClassified, LotQrAlreadyExists
-from ..models import LotQrCode
+from ..models import LotAuditEvent, LotQrCode
 from ..qr_rules import can_have_qr, new_qr_token
 from . import queries
+from .audit import record_lot_event
 
 
 @transaction.atomic
@@ -16,4 +17,7 @@ def generate_lot_qr(actor, lot_id) -> LotQrCode:
         raise LotNotClassified(lot.status)
     if LotQrCode.objects.filter(lot=lot).exists():
         raise LotQrAlreadyExists()
-    return LotQrCode.objects.create(lot=lot, token=new_qr_token(), created_by=actor)
+    qr = LotQrCode.objects.create(lot=lot, token=new_qr_token(), created_by=actor)
+    # Hace pública la información del lote: queda en su historial.
+    record_lot_event(lot=lot, actor=actor, action=LotAuditEvent.Action.QR_GENERATED)
+    return qr

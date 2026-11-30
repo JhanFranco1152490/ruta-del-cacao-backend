@@ -38,6 +38,10 @@ def test_a_facility_never_used_is_deleted_and_its_history_survives(owner, box):
         "C-04",
         farm_id,
     )
+    # Lo que tenía, para saber qué se eliminó.
+    assert event.changes["name"] == {"before": "C-04", "after": None}
+    assert event.changes["capacity_kg"] == {"before": f"{box.capacity_kg:.1f}", "after": None}
+    assert event.changed_fields == []
 
 
 def test_a_used_facility_is_not_deleted(used_facility):

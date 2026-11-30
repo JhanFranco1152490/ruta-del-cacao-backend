@@ -16,12 +16,14 @@ def record_facility_audit_event(
     before: dict | None = None,
 ) -> PostharvestFacilityAuditEvent:
     """Deja un evento con, por cada campo cambiado, su valor anterior y nuevo. Sin `before`
-    (el alta), cada anterior es `None`."""
+    (el alta), cada anterior es `None`. Una eliminación no cambia campos: guarda en `before` los
+    que el registro tenía, con el nuevo vacío."""
     fields = sorted(set(changed_fields))
+    deleted = action == PostharvestFacilityAuditEvent.Action.DELETED
     changes = field_changes(
         before or {},
         {name: getattr(facility, name) for name in fields},
-        fields=fields,
+        fields=(before or {}) if deleted else fields,
         decimal_places=CAPACITY_DECIMAL_PLACES,
     )
     return _record(facility, actor, action, fields, changes)
@@ -44,6 +46,7 @@ def _record(facility, actor, action, fields, changes) -> PostharvestFacilityAudi
         facility_ref=facility.pk,
         facility_name=facility.name,
         farm_ref=facility.farm_id,
+        producer_ref=facility.farm.producer_id,
         actor=actor,
         action=action,
         changed_fields=fields,

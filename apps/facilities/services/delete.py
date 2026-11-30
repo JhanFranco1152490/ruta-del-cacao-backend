@@ -14,6 +14,7 @@ from ..exceptions import (
 from ..models import PostharvestFacility, PostharvestFacilityAuditEvent
 from ..usage import is_used
 from .audit import record_facility_audit_event
+from .create import CONTENT_FIELDS
 
 
 @transaction.atomic
@@ -39,7 +40,10 @@ def remove_facility(facility: PostharvestFacility, actor) -> None:
     if is_used(facility):
         raise FacilityHasRecords()
     record_facility_audit_event(
-        facility=facility, actor=actor, action=PostharvestFacilityAuditEvent.Action.DELETED
+        facility=facility,
+        actor=actor,
+        action=PostharvestFacilityAuditEvent.Action.DELETED,
+        before={name: getattr(facility, name) for name in CONTENT_FIELDS},
     )
     try:
         # Solo si sigue libre: ocupar no toma un bloqueo propio (confía en que quien lo llama

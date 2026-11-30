@@ -10,16 +10,21 @@ def record_warehouse_event(
     *, warehouse: Warehouse, actor, action: str, changed_fields=(), before: dict | None = None
 ) -> WarehouseAuditEvent:
     """Deja un evento con, por cada campo cambiado, su valor anterior y nuevo. Sin `before` (el
-    alta y el borrado), cada anterior es `None`."""
+    alta), cada anterior es `None`. Una eliminación no cambia campos: guarda en `before` los que
+    el registro tenía, con el nuevo vacío."""
     fields = sorted(set(changed_fields))
+    deleted = action == WarehouseAuditEvent.Action.DELETED
     changes = field_changes(
-        before or {}, {name: getattr(warehouse, name) for name in fields}, fields=fields
+        before or {},
+        {name: getattr(warehouse, name) for name in fields},
+        fields=(before or {}) if deleted else fields,
     )
     return WarehouseAuditEvent.record(
         warehouse=warehouse,
         warehouse_ref=warehouse.pk,
         warehouse_name=warehouse.name,
         farm_ref=warehouse.farm_id,
+        producer_ref=warehouse.farm.producer_id,
         actor=actor,
         action=action,
         changed_fields=fields,
@@ -38,6 +43,7 @@ def record_stock_event(
     changes = field_changes(before, after, decimal_places=ONE_DECIMAL)
     return StockAuditEvent.record(
         lot=lot,
+        producer_ref=lot.harvest.plot.farm.producer_id,
         actor=actor,
         action=action,
         changed_fields=changes.keys(),

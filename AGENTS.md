@@ -371,7 +371,8 @@ al lado, el modelo de datos está en `specs/arquitectura/001-modelo-datos-domini
   `apps/lots/choices.py`); los demás módulos la
   llaman como método del modelo, `lot.advance_status(expected, new, actor=...)`, dentro de su
   transacción con el lote ya bloqueado (la finca de su parcela) y sin importar `lots`. El historial
-  (`LotAuditEvent`) guarda el código y la cosecha de origen y sobrevive al lote. **Lo que otra app
+  (`LotAuditEvent`) guarda el código y la cosecha de origen y sobrevive al lote; generar su código
+  QR queda en él (`qr_generated`). **Lo que otra app
   suma a la representación del lote** (el cajón de uno en fermentación, el rendimiento de uno seco)
   se registra en `apps/common/contracts/lot_details.py` desde su `ready()`: sus campos (una función
   que crea un serializer de solo lectura) y sus rutas de precarga; `LotSerializer` los suma en
@@ -717,7 +718,7 @@ al lado, el modelo de datos está en `specs/arquitectura/001-modelo-datos-domini
   Productor y la cuenta técnica): `GET /api/audit-log`, paginada, de lo más reciente a lo más
   antiguo, con `from` y `to` (fechas locales, opcionales; `to` antes de `from` es `400`), `actor`
   (una cuenta del productor; otra es `404 not_found` en `fields.actor`), `record_type` (uno de los
-  17 de `AUDIT_RECORD_TYPES`) y `producer` (obligatorio para la cuenta técnica: sin él, `400`; uno
+  19 de `AUDIT_RECORD_TYPES`) y `producer` (obligatorio para la cuenta técnica: sin él, `400`; uno
   que no existe, `404`). `action_group` (`added`, `changed` o `removed`) filtra por lo que hace la
   acción, en cualquier tipo; `action` (un código de ese tipo; otro es `400`) y `record_id` (el
   historial de un registro; uno de otro productor no trae nada) **exigen `record_type`**, porque los
@@ -730,14 +731,20 @@ al lado, el modelo de datos está en `specs/arquitectura/001-modelo-datos-domini
   sus fincas) y una eliminación, lo que tenía; un campo que pasó de vacío a vacío no sale. Lo que
   una fuente entrega como texto armado (las líneas de una venta, las siembras, los insumos usados)
   va escrito en español con `apps/common/formatting.py`: un «25.000» sin formato se lee como
-  veinticinco mil. `GET /api/audit-log/options` da las cuentas del productor
-  (activas e inactivas), los tipos con su etiqueta y sus acciones, y las clases de acción. **Cómo se arma:** los 16 historiales que
-  entran (los `AuditEventBase` de la unidad productiva y `AccountManagementEvent`, partido en
-  `account` y `role`) guardan `producer_ref`, la copia de su productor, con índice
-  `(producer_ref, occurred_at)`; se unen con `UNION ALL` con solo `id`, `occurred_at`, `actor_id`
+  veinticinco mil. De una cuenta, editar sus datos deja **Cuenta actualizada** con los nombres de
+  lo que cambió, sin valores (`{campo: {}}`); un empleado que registra una finca deja además el
+  cambio de sus fincas, y generar el código QR de un lote queda en el historial del lote. En
+  `evidence` el registro es la actividad (una foto eliminada ya no existe) y en
+  `postharvest_parameters`, el productor. `GET /api/audit-log/options` da las cuentas del productor
+  (activas e inactivas), los tipos con su etiqueta y sus acciones, y las clases de acción. **Cómo se arma:** los 18 historiales que
+  entran (los `AuditEventBase` de la unidad productiva, `HealthEvidenceAuditEvent` y
+  `AccountManagementEvent`, partido en `account` y `role`) guardan `producer_ref`, la copia de su
+  productor, con índice `(producer_ref, occurred_at)`, salvo el de los parámetros, que apunta al
+  productor y se va con él; se unen con `UNION ALL` con solo `id`, `occurred_at`, `actor_id`
   y el tipo, se ordenan y paginan en la base, y cada fuente traduce solo los de la página. Fuera
-  quedan los catálogos de la asociación, los parámetros de poscosecha, los movimientos de insumos y
-  las evidencias de sanidad. **Un historial nuevo de la unidad productiva** guarda `producer_ref`,
+  quedan los catálogos de la asociación, los datos del productor, los movimientos de insumos (su
+  pantalla ya dice quién registró cada uno) y los registros de sanidad: monitoreos, detecciones y la
+  decisión de que una detección no requiere control. **Un historial nuevo de la unidad productiva** guarda `producer_ref`,
   sus valores con `field_changes` (sin datos personales) y registra su fuente en su `ready()`, con
   la columna de su registro (`record_fields`) y sus acciones (`audit_actions`: cuáles registran algo
   nuevo y cuáles quitan; las demás son cambios). `apps/audit/tests/test_actions.py` falla ante una
@@ -941,7 +948,8 @@ al lado, el modelo de datos está en `specs/arquitectura/001-modelo-datos-domini
     (`409 account_has_pending_work`, con `pending` y `overdue`; las vencidas no bloquean; desde
     «todas», las que deja son todas las del productor fuera de la lista nueva). Cada app que asigne trabajo en una finca lo declara con
     `register_guard` (`apps/common/contracts/farm_change_guards.py`).
-  - **Un empleado que registra una finca** (`farms.add_farm` en su rol) queda asignado a ella. Una
+  - **Un empleado que registra una finca** (`farms.add_farm` en su rol) queda asignado a ella
+    (`User.join_farm`, que lo deja en el historial de su cuenta). Una
     finca con empleados asignados no se elimina (`409 farm_has_accounts`, con cuántos en `accounts`). Al eliminar un productor creado por error
     la finca se suelta de sus cuentas antes de borrarla.
   - **Insumos por finca:** el catálogo se guarda una vez por productor, pero un empleado lista,
@@ -1073,7 +1081,9 @@ uno nuevo se queda sin él. Las reglas comunes viven en `apps/common/admin.py`:
   la bitácora (`audit_log.py`), una sola vez: el capataz corrige la cosecha de La Esperanza que
   queda sin lote (el peso y el recolector), el productor edita El Mirador (área y detalles) y le
   cambia el teléfono a un comprador (sale como dato personal, sin valores); el cambio de roles del
-  capataz (`reports.py`) ya muestra los roles por nombre. Cada vez que corre deja sin la bitácora de hoy el lote que seca en
+  capataz (`reports.py`) ya muestra los roles por nombre, y los parámetros de secado y los códigos
+  QR de la semilla salen solos. El capataz adjunta además dos fotos lisas a un monitoreo y elimina
+  una (`evidence.py`). Cada vez que corre deja sin la bitácora de hoy el lote que seca en
   M-02, para registrar en vivo la del sobresecado. Todo pasa por los
   servicios de cada app; lo que ellos no dejan crear en el pasado se crea hoy y se corre a su
   fecha. Deja listo lo que piden las demostraciones en vivo: dos monitoreos programados para hoy

@@ -12,8 +12,10 @@ EXPECTED = {
     "plot_characterization": (["created"], ["updated"], []),
     "input": (["created"], ["updated", "status_changed"], ["deleted"]),
     "activity": (["created"], ["updated", "completed"], ["deleted"]),
+    "evidence": (["uploaded"], [], ["deleted"]),
     "harvest": (["created"], ["updated"], ["deleted"]),
     "lot": (["created", "qr_generated"], ["status_changed"], ["deleted"]),
+    "postharvest_parameters": ([], ["updated", "reset"], []),
     "facility": (["created"], ["updated", "status_changed", "occupied", "released"], ["deleted"]),
     "fermentation": (
         ["started", "turn_created"],

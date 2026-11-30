@@ -1,5 +1,6 @@
 """Lo que la bitácora de cambios muestra con la semilla, además de lo que ya dejan las demás partes
-(las altas, la evaluación corregida, la salida y la venta anuladas, los roles del capataz):
+(las altas, la evaluación corregida, la salida y la venta anuladas, los roles del capataz, los
+parámetros de secado, el código QR de un lote y las fotos de evidencia):
 
 - el capataz corrige la cosecha de La Esperanza que queda sin lote: el peso y el recolector, que
   sale por su nombre antes y después;

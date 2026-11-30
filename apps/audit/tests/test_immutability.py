@@ -11,12 +11,11 @@ from apps.common.audit import AuditEventBase
 
 pytestmark = pytest.mark.django_db
 
-# Los historiales de la unidad productiva que no entran en la bitácora (son de la asociación o
-# tienen su propia pantalla) también son de solo lectura, pero no los fija esta prueba.
-OUTSIDE_THE_LOG = {
-    "crops.CacaoVarietyAuditEvent",
-    "postharvest_parameters.PostharvestParametersAuditEvent",
-}
+# El catálogo de la asociación no entra en la bitácora de la unidad productiva: su historial
+# también es de solo lectura, pero no lo fija esta prueba.
+OUTSIDE_THE_LOG = {"crops.CacaoVarietyAuditEvent"}
+# Los que no son un `AuditEventBase`.
+OTHER_HISTORIES = ("accounts.AccountManagementEvent", "health.HealthEvidenceAuditEvent")
 
 
 def histories():
@@ -25,11 +24,11 @@ def histories():
         for model in apps.get_models()
         if issubclass(model, AuditEventBase) and model._meta.label not in OUTSIDE_THE_LOG
     ]
-    return [*found, apps.get_model("accounts", "AccountManagementEvent")]
+    return [*found, *(apps.get_model(label) for label in OTHER_HISTORIES)]
 
 
-def test_the_log_is_formed_by_sixteen_histories():
-    assert len(histories()) == 16
+def test_the_log_is_formed_by_eighteen_histories():
+    assert len(histories()) == 18
 
 
 @pytest.mark.parametrize("model", histories(), ids=lambda model: model._meta.label)

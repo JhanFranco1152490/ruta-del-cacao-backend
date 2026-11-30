@@ -126,6 +126,12 @@ def test_every_type_filters_by_one_record_and_by_one_action(auth_client, seeded)
         ], record_type
 
 
+def test_the_seed_leaves_a_photo_attached_and_another_deleted(auth_client, seeded):
+    actions = sorted(entry["action"] for entry in entries(auth_client, record_type="evidence"))
+
+    assert actions == ["deleted", "uploaded", "uploaded"]
+
+
 def test_the_foreman_cannot_see_the_log(auth_client, seeded):
     response = auth_client(account(DEMO_FOREMAN_EMAIL)).get(URL)
 
@@ -148,10 +154,12 @@ def test_nothing_of_la_esperanza_reaches_another_producer(auth_client, seeded):
 
 def test_seeding_again_does_not_repeat_the_changes(auth_client, seeded):
     before = len(entries(auth_client, record_type="harvest"))
+    photos = len(entries(auth_client, record_type="evidence"))
 
     seed_demo_data()
 
     assert len(entries(auth_client, record_type="harvest")) == before
+    assert len(entries(auth_client, record_type="evidence")) == photos
     assert (
         len([e for e in entries(auth_client, record_type="buyer") if e["action"] == "updated"])
         == 1

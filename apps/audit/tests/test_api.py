@@ -88,7 +88,18 @@ def test_the_most_recent_comes_first_with_its_shape(auth_client, estate):
     assert first["action_label"] == "Venta anulada"
     assert set(first["record"]) == {"id", "label", "deleted"}
     assert set(first["changes"][0]) == {"field", "label", "kind", "before", "after", "hidden"}
+    assert first["by_system"] is False
     assert response.data["count"] == 2
+
+
+def test_what_the_system_did_says_so_and_has_no_author(auth_client, estate):
+    record_account_event(
+        AccountManagementEvent.EventType.ACCOUNT_CREATED, uuid.uuid4(), target_user=estate.employee
+    )
+
+    [entry] = auth_client(estate.owner).get(URL, {"record_type": "account"}).data["results"][:1]
+
+    assert (entry["actor"], entry["by_system"]) == (None, True)
 
 
 def test_filtering_by_user_type_and_period(auth_client, estate):

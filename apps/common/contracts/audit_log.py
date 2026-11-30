@@ -93,7 +93,7 @@ class AuditChange:
 class AuditEntry:
     id: Any
     occurred_at: datetime
-    # Sin nombre si la cuenta se eliminó.
+    # Sin nombre si la cuenta se eliminó, o si no lo hizo ninguna (`by_system`).
     actor_id: Any | None
     actor_name: str | None
     record_type: str
@@ -104,6 +104,8 @@ class AuditEntry:
     action: str
     action_label: str
     changes: tuple[AuditChange, ...]
+    # Lo hizo el sistema como reacción a otro registro, sin una cuenta que lo pidiera.
+    by_system: bool = False
 
 
 @dataclass(frozen=True)

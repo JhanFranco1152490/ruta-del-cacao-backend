@@ -33,6 +33,8 @@ class AuditEntrySerializer(serializers.Serializer):
     id = serializers.UUIDField()
     occurred_at = serializers.DateTimeField()
     actor = serializers.SerializerMethodField()
+    # Sin autor y `true`: lo hizo el sistema. Sin autor y `false`: su cuenta se eliminó.
+    by_system = serializers.BooleanField()
     record_type = serializers.ChoiceField(choices=AUDIT_RECORD_TYPES)
     record_type_label = serializers.SerializerMethodField()
     record = AuditRecordSerializer(source="*")
@@ -41,7 +43,7 @@ class AuditEntrySerializer(serializers.Serializer):
     changes = AuditChangeSerializer(many=True)
 
     def get_actor(self, entry) -> AuditActorSerializer(allow_null=True):
-        # Sin la cuenta (se eliminó), sin autor: el frontend dice «Cuenta eliminada».
+        # Sin la cuenta (se eliminó o no la hubo), sin autor.
         if entry.actor_id is None or entry.actor_name is None:
             return None
         return AuditActorSerializer({"id": entry.actor_id, "full_name": entry.actor_name}).data

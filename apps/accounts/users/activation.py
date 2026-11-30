@@ -111,8 +111,10 @@ def confirm_activation(user, token: str, new_password: str, request_id) -> None:
         raise InvalidActivationToken()
     user.set_password(new_password)
     user.save(update_fields=["password"])
+    # Quien abre su enlace y fija la contraseña es la propia cuenta, aunque aún no tenga sesión.
     record_account_event(
         AccountManagementEvent.EventType.ACCOUNT_ACTIVATED,
         request_id,
+        actor=user,
         target_user=user,
     )

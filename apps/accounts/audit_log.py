@@ -33,6 +33,12 @@ ROLE_LABELS = {
 ROLE_NAMES = {"farm_scope": dict(Role.FarmScope.choices)}
 
 
+def _done_by_the_system(event) -> bool:
+    # Quien crea cuentas ya inició sesión, y una cuenta que inició sesión no se elimina: un alta
+    # sin autor es la que hizo el sistema (la cuenta Productor que nace con su productor).
+    return event.actor_id is None and event.event_type == EventType.ACCOUNT_CREATED
+
+
 def _entry(event, record_type, *, record_id, record_label, record_deleted, changes):
     actor = event.actor
     return AuditEntry(
@@ -47,6 +53,7 @@ def _entry(event, record_type, *, record_id, record_label, record_deleted, chang
         action=event.event_type,
         action_label=event.get_event_type_display(),
         changes=changes,
+        by_system=_done_by_the_system(event),
     )
 
 
@@ -113,31 +120,39 @@ def _permission_names(found) -> dict[str, str]:
     }
 
 
-def _role_label(event, roles: dict) -> str:
-    role = roles.get(event.target_role_id)
-    if role is not None:
-        return role.name
-    # Ya se borró: el nombre que guardó el evento.
-    values = (event.changes or {}).get("name") or {}
-    return values.get("before") or values.get("after") or "Rol eliminado"
+def _deleted_role_names(role_ids) -> dict:
+    """El último nombre de cada rol ya borrado, tomado de cualquiera de sus eventos: una edición
+    que no lo cambió no lo trae."""
+    named = AccountManagementEvent.objects.filter(
+        target_role_id__in=role_ids, changes__has_key="name"
+    ).order_by("occurred_at")
+    names = {}
+    for role_id, changes in named.values_list("target_role_id", "changes"):
+        names[role_id] = changes["name"].get("after") or changes["name"].get("before")
+    return names
 
 
 def describe_roles(ids):
     found = list(AccountManagementEvent.objects.filter(pk__in=ids).select_related("actor"))
     roles = Role.objects.in_bulk([event.target_role_id for event in found if event.target_role_id])
+    deleted_names = _deleted_role_names(
+        {event.target_role_id for event in found if event.target_role_id not in roles}
+    )
     permissions = _permission_names(found)
     entries = []
     for event in found:
         changes = _as_text(
             event.changes or {}, "permissions", lambda code: permissions.get(code, code)
         )
+        role = roles.get(event.target_role_id)
+        label = role.name if role else deleted_names.get(event.target_role_id, "Rol eliminado")
         entries.append(
             _entry(
                 event,
                 "role",
                 record_id=event.target_role_id,
-                record_label=_role_label(event, roles),
-                record_deleted=event.target_role_id not in roles,
+                record_label=label,
+                record_deleted=role is None,
                 changes=audit_changes(changes, labels=ROLE_LABELS, names=ROLE_NAMES),
             )
         )

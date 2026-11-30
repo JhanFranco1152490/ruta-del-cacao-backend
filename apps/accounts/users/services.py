@@ -29,6 +29,7 @@ from ..models import (
 from ..scope import visible_roles, visible_users
 from ..system_roles import ADMINISTRATOR, PRODUCER
 from .farm_assignment import change_scope, keeps_scope_for
+from .history import role_names, scope_values
 
 # El alcance no se envió: distinto de enviarlo vacío, que lo quita.
 SCOPE_NOT_SENT = object()
@@ -157,24 +158,12 @@ def _apply_scope(actor, user: User, new_scope, request_id) -> None:
     if new_scope is None:
         return
     all_farms, farms = new_scope
-    before = _scope_values(user)
+    before = scope_values(user)
     if user.all_farms != all_farms:
         user.all_farms = all_farms
         user.save(update_fields=["all_farms"])
     user.farms.set(farms)
-    _record_farm_change(actor, user, request_id, field_changes(before, _scope_values(user)))
-
-
-def _role_names(user: User) -> list[str]:
-    # Los nombres y no los ids: un rol puede borrarse después, y su nombre no es un dato personal.
-    return sorted(user.groups.values_list("role__name", flat=True))
-
-
-def _scope_values(user: User) -> dict:
-    return {
-        "all_farms": user.all_farms,
-        "farms": sorted(user.farms.values_list("name", flat=True)),
-    }
+    _record_farm_change(actor, user, request_id, field_changes(before, scope_values(user)))
 
 
 def set_account_roles(
@@ -205,14 +194,14 @@ def set_account_roles(
         )
 
     with transaction.atomic():
-        before = _role_names(user)
+        before = role_names(user)
         user.groups.set(role.group for role in roles)
         record_account_event(
             AccountManagementEvent.EventType.ACCOUNT_ROLES_CHANGED,
             request_id,
             actor=actor,
             target_user=user,
-            changes=field_changes({"roles": before}, {"roles": _role_names(user)}),
+            changes=field_changes({"roles": before}, {"roles": role_names(user)}),
         )
         _apply_scope(actor, user, new_scope, request_id)
     return user

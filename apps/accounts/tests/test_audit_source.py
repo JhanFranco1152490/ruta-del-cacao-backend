@@ -81,6 +81,36 @@ def test_a_deleted_role_is_named_by_what_its_event_kept():
     assert (entry.record_label, entry.record_deleted) == ("Temporal", True)
 
 
+def test_an_earlier_edit_of_a_deleted_role_still_carries_its_name():
+    producer = ProducerFactory()
+    owner = make_producer_owner(producer)
+    role = RoleFactory(producer=producer, name="Temporal", permissions=[VIEW_FARM])
+    update_role(owner, role.pk, {"permission_codes": [VIEW_FARM, "plots.view_plot"]}, uuid.uuid4())
+    delete_role(owner, role.pk, uuid.uuid4())
+
+    entry = _describe("role", _last(EventType.ROLE_UPDATED))
+
+    assert (entry.record_label, entry.record_deleted) == ("Temporal", True)
+
+
+def test_an_account_created_without_an_author_was_created_by_the_system():
+    user = UserFactory(producer=ProducerFactory())
+    record_account_event(EventType.ACCOUNT_CREATED, uuid.uuid4(), target_user=user)
+
+    entry = _describe("account", _last(EventType.ACCOUNT_CREATED))
+
+    assert (entry.actor_id, entry.by_system) == (None, True)
+
+
+def test_any_other_event_without_an_author_lost_its_account():
+    user = UserFactory(producer=ProducerFactory())
+    record_account_event(EventType.ACCOUNT_DEACTIVATED, uuid.uuid4(), target_user=user)
+
+    entry = _describe("account", _last(EventType.ACCOUNT_DEACTIVATED))
+
+    assert (entry.actor_id, entry.by_system) == (None, False)
+
+
 def test_a_deleted_account_has_no_name():
     record_account_event(
         EventType.ACCOUNT_DELETED,

@@ -4,6 +4,7 @@ descarte."""
 from apps.common.contracts.audit_log import (
     KIND_NUMBER,
     AuditSource,
+    audit_actions,
     audit_changes,
     audit_entry,
     audit_events,
@@ -32,7 +33,8 @@ NAMES = {"discard_reason": REASONS, "reason": REASONS}
 
 
 def events(producer_id, **filters):
-    return audit_events(QualityAuditEvent.objects.all(), producer_id, **filters)
+    queryset = QualityAuditEvent.objects.all()
+    return audit_events(queryset, producer_id, record_fields=("lot_id",), **filters)
 
 
 def describe(ids):
@@ -57,4 +59,11 @@ def describe(ids):
     ]
 
 
-SOURCE = AuditSource(events=events, describe=describe)
+SOURCE = AuditSource(
+    events=events,
+    describe=describe,
+    actions=audit_actions(
+        QualityAuditEvent.Action.choices,
+        added=(QualityAuditEvent.Action.EVALUATED, QualityAuditEvent.Action.CLASSIFIED),
+    ),
+)

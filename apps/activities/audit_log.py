@@ -3,6 +3,7 @@
 from apps.common.contracts.audit_log import (
     KIND_DATE,
     AuditSource,
+    audit_actions,
     audit_changes,
     audit_entry,
     audit_events,
@@ -34,7 +35,8 @@ TYPES = dict(ActivityType.choices)
 
 
 def events(producer_id, **filters):
-    return audit_events(AgriculturalActivityAuditEvent.objects.all(), producer_id, **filters)
+    queryset = AgriculturalActivityAuditEvent.objects.all()
+    return audit_events(queryset, producer_id, record_fields=("activity_ref",), **filters)
 
 
 def _used_inputs(changes: dict, names: dict) -> dict:
@@ -111,4 +113,12 @@ def describe(ids):
     ]
 
 
-SOURCE = AuditSource(events=events, describe=describe)
+SOURCE = AuditSource(
+    events=events,
+    describe=describe,
+    actions=audit_actions(
+        AgriculturalActivityAuditEvent.Action.choices,
+        added=(AgriculturalActivityAuditEvent.Action.CREATED,),
+        removed=(AgriculturalActivityAuditEvent.Action.DELETED,),
+    ),
+)

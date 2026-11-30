@@ -1,6 +1,12 @@
 """Los lotes en la bitácora de cambios."""
 
-from apps.common.contracts.audit_log import AuditSource, audit_changes, audit_entry, audit_events
+from apps.common.contracts.audit_log import (
+    AuditSource,
+    audit_actions,
+    audit_changes,
+    audit_entry,
+    audit_events,
+)
 
 from .choices import LotStatus
 from .models import LotAuditEvent
@@ -10,7 +16,8 @@ NAMES = {"status": dict(LotStatus.choices)}
 
 
 def events(producer_id, **filters):
-    return audit_events(LotAuditEvent.objects.all(), producer_id, **filters)
+    queryset = LotAuditEvent.objects.all()
+    return audit_events(queryset, producer_id, record_fields=("lot_ref",), **filters)
 
 
 def describe(ids):
@@ -34,4 +41,12 @@ def describe(ids):
     ]
 
 
-SOURCE = AuditSource(events=events, describe=describe)
+SOURCE = AuditSource(
+    events=events,
+    describe=describe,
+    actions=audit_actions(
+        LotAuditEvent.Action.choices,
+        added=(LotAuditEvent.Action.CREATED,),
+        removed=(LotAuditEvent.Action.DELETED,),
+    ),
+)

@@ -8,9 +8,11 @@ from apps.common.contracts import audit_log
 from apps.common.contracts.audit_log import (
     AUDIT_RECORD_TYPES,
     RECORD_TYPE_LABELS,
+    AuditAction,
     AuditActor,
     AuditChange,
     AuditSource,
+    audit_actions,
     audit_actors,
     audit_changes,
     audit_entry,
@@ -34,7 +36,9 @@ def empty_registries(monkeypatch):
 
 
 def _source():
-    return AuditSource(events=lambda producer_id, **filters: None, describe=lambda ids: [])
+    return AuditSource(
+        events=lambda producer_id, **filters: None, describe=lambda ids: [], actions=()
+    )
 
 
 def test_the_record_types_come_in_their_order_without_repeating():
@@ -252,3 +256,20 @@ def test_an_entry_takes_the_time_the_action_and_a_deleted_account():
     assert (entry.id, entry.action, entry.action_label) == ("e1", "updated", "Cosecha corregida")
     assert (entry.actor_id, entry.actor_name) == (None, None)
     assert entry.record_label == "Cosecha del 14/11/2026 · P01"
+
+
+def test_each_action_of_a_history_takes_its_group_and_the_rest_are_changes():
+    choices = [("created", "Creada"), ("moved", "Movida"), ("deleted", "Eliminada")]
+
+    actions = audit_actions(choices, added=("created",), removed=("deleted",))
+
+    assert actions == (
+        AuditAction("created", "Creada", "added"),
+        AuditAction("moved", "Movida", "changed"),
+        AuditAction("deleted", "Eliminada", "removed"),
+    )
+
+
+def test_grouping_an_action_the_history_does_not_have_fails():
+    with pytest.raises(ValueError):
+        audit_actions([("created", "Creada")], removed=("deleted",))

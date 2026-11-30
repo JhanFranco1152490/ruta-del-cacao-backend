@@ -25,8 +25,10 @@ PRODUCER_PARAMETER = OpenApiParameter(
             "Un dato personal o lo que no se muestra como valor trae `hidden` y sin valores; lo "
             "guardado antes de que el historial los tuviera, `not_recorded`. `from` y `to` son "
             "fechas locales, opcionales; `actor` es una cuenta del productor (404 si no) y "
-            "`record_type`, uno de los tipos de `/options`. Solo el Productor y la cuenta "
-            "técnica."
+            "`record_type`, uno de los tipos de `/options`. `action_group` deja las altas, los "
+            "cambios o las eliminaciones y anulaciones de cualquier tipo; `action` (una de las "
+            "del tipo) y `record_id` (el historial de un registro) exigen `record_type`. Solo el "
+            "Productor y la cuenta técnica."
         ),
         parameters=[AuditLogQuerySerializer, PRODUCER_PARAMETER],
         responses={200: AuditEntrySerializer(many=True), **error_responses(400, 401, 403, 404)},
@@ -49,7 +51,8 @@ class AuditLogViewSet(GenericViewSet):
     @extend_schema(
         description=(
             "Lo que se ofrece para filtrar la bitácora: las cuentas del productor, activas e "
-            "inactivas, por nombre, y los tipos de registro con su etiqueta, en orden."
+            "inactivas, por nombre; los tipos de registro en orden, cada uno con sus acciones, y "
+            "los grupos de acciones."
         ),
         parameters=[PRODUCER_PARAMETER],
         responses={200: AuditOptionsSerializer, **error_responses(400, 401, 403, 404)},

@@ -4,6 +4,7 @@ from apps.common.contracts.audit_log import (
     KIND_DATE,
     KIND_DATETIME,
     AuditSource,
+    audit_actions,
     audit_changes,
     audit_entry,
     audit_events,
@@ -49,7 +50,8 @@ SKIP = ("invoice",)
 
 
 def events(producer_id, **filters):
-    return audit_events(SaleAuditEvent.objects.all(), producer_id, **filters)
+    queryset = SaleAuditEvent.objects.all()
+    return audit_events(queryset, producer_id, record_fields=("sale_id",), **filters)
 
 
 def line_text(row: dict) -> str:
@@ -110,4 +112,12 @@ def describe(ids):
     ]
 
 
-SOURCE = AuditSource(events=events, describe=describe)
+SOURCE = AuditSource(
+    events=events,
+    describe=describe,
+    actions=audit_actions(
+        SaleAuditEvent.Action.choices,
+        added=(SaleAuditEvent.Action.CREATED, SaleAuditEvent.Action.INVOICE_ATTACHED),
+        removed=(SaleAuditEvent.Action.VOIDED, SaleAuditEvent.Action.INVOICE_REMOVED),
+    ),
+)

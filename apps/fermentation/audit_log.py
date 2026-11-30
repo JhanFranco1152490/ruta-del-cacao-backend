@@ -5,6 +5,7 @@ from apps.common.contracts.audit_log import (
     KIND_DATETIME,
     KIND_NUMBER,
     AuditSource,
+    audit_actions,
     audit_changes,
     audit_entry,
     audit_events,
@@ -42,7 +43,8 @@ KINDS = {
 
 
 def events(producer_id, **filters):
-    return audit_events(FermentationProcessAuditEvent.objects.all(), producer_id, **filters)
+    queryset = FermentationProcessAuditEvent.objects.all()
+    return audit_events(queryset, producer_id, record_fields=("process_id",), **filters)
 
 
 def _label(event) -> str:
@@ -83,4 +85,15 @@ def describe(ids):
     ]
 
 
-SOURCE = AuditSource(events=events, describe=describe)
+SOURCE = AuditSource(
+    events=events,
+    describe=describe,
+    actions=audit_actions(
+        FermentationProcessAuditEvent.Action.choices,
+        added=(
+            FermentationProcessAuditEvent.Action.STARTED,
+            FermentationProcessAuditEvent.Action.TURN_CREATED,
+        ),
+        removed=(FermentationProcessAuditEvent.Action.TURN_DELETED,),
+    ),
+)

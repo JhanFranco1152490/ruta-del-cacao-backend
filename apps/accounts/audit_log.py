@@ -11,6 +11,7 @@ from apps.common.contracts.audit_log import (
     AuditActor,
     AuditEntry,
     AuditSource,
+    audit_actions,
     audit_changes,
     audit_events,
 )
@@ -73,7 +74,14 @@ def _as_text(changes: dict, field: str, translate=lambda value: value) -> dict:
 
 def account_events(producer_id, **filters):
     queryset = AccountManagementEvent.objects.filter(event_type__in=ACCOUNT_EVENTS)
-    return audit_events(queryset, producer_id, **filters)
+    return audit_events(
+        queryset,
+        producer_id,
+        # De una cuenta eliminada solo queda el id copiado en su eliminación.
+        record_fields=("target_user_id", "target_user_ref"),
+        action_field="event_type",
+        **filters,
+    )
 
 
 def describe_accounts(ids):
@@ -100,7 +108,13 @@ def describe_accounts(ids):
 
 def role_events(producer_id, **filters):
     queryset = AccountManagementEvent.objects.filter(event_type__in=ROLE_EVENTS)
-    return audit_events(queryset, producer_id, **filters)
+    return audit_events(
+        queryset,
+        producer_id,
+        record_fields=("target_role_id",),
+        action_field="event_type",
+        **filters,
+    )
 
 
 def _permission_names(found) -> dict[str, str]:
@@ -171,5 +185,25 @@ def producer_accounts(producer_id) -> list[AuditActor]:
     ]
 
 
-ACCOUNT_SOURCE = AuditSource(events=account_events, describe=describe_accounts)
-ROLE_SOURCE = AuditSource(events=role_events, describe=describe_roles)
+def _choices(event_types):
+    return [(value, label) for value, label in EventType.choices if value in event_types]
+
+
+ACCOUNT_SOURCE = AuditSource(
+    events=account_events,
+    describe=describe_accounts,
+    actions=audit_actions(
+        _choices(ACCOUNT_EVENTS),
+        added=(EventType.ACCOUNT_CREATED,),
+        removed=(EventType.ACCOUNT_DELETED,),
+    ),
+)
+ROLE_SOURCE = AuditSource(
+    events=role_events,
+    describe=describe_roles,
+    actions=audit_actions(
+        _choices(ROLE_EVENTS),
+        added=(EventType.ROLE_CREATED,),
+        removed=(EventType.ROLE_DELETED,),
+    ),
+)

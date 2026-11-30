@@ -718,7 +718,11 @@ al lado, el modelo de datos está en `specs/arquitectura/001-modelo-datos-domini
   antiguo, con `from` y `to` (fechas locales, opcionales; `to` antes de `from` es `400`), `actor`
   (una cuenta del productor; otra es `404 not_found` en `fields.actor`), `record_type` (uno de los
   17 de `AUDIT_RECORD_TYPES`) y `producer` (obligatorio para la cuenta técnica: sin él, `400`; uno
-  que no existe, `404`). Cada resultado trae `actor` (`null` si la cuenta se eliminó o si no lo
+  que no existe, `404`). `action_group` (`added`, `changed` o `removed`) filtra por lo que hace la
+  acción, en cualquier tipo; `action` (un código de ese tipo; otro es `400`) y `record_id` (el
+  historial de un registro; uno de otro productor no trae nada) **exigen `record_type`**, porque los
+  códigos y los ids solo se identifican dentro de su tipo. De una cuenta eliminada, `record_id`
+  trae solo su eliminación: los eventos anteriores perdieron su relación. Cada resultado trae `actor` (`null` si la cuenta se eliminó o si no lo
   hizo ninguna), `by_system` (`true` en lo que hace el sistema: el alta de la cuenta Productor al
   registrar su productor), `record` (`id`, `label` y `deleted`), `action`, `action_label` y
   `changes` (`field`, `label`, `kind`, `before`, `after` y `hidden`). La activación de una cuenta
@@ -727,14 +731,17 @@ al lado, el modelo de datos está en `specs/arquitectura/001-modelo-datos-domini
   una fuente entrega como texto armado (las líneas de una venta, las siembras, los insumos usados)
   va escrito en español con `apps/common/formatting.py`: un «25.000» sin formato se lee como
   veinticinco mil. `GET /api/audit-log/options` da las cuentas del productor
-  (activas e inactivas) y los tipos con su etiqueta. **Cómo se arma:** los 16 historiales que
+  (activas e inactivas), los tipos con su etiqueta y sus acciones, y las clases de acción. **Cómo se arma:** los 16 historiales que
   entran (los `AuditEventBase` de la unidad productiva y `AccountManagementEvent`, partido en
   `account` y `role`) guardan `producer_ref`, la copia de su productor, con índice
   `(producer_ref, occurred_at)`; se unen con `UNION ALL` con solo `id`, `occurred_at`, `actor_id`
   y el tipo, se ordenan y paginan en la base, y cada fuente traduce solo los de la página. Fuera
   quedan los catálogos de la asociación, los parámetros de poscosecha, los movimientos de insumos y
   las evidencias de sanidad. **Un historial nuevo de la unidad productiva** guarda `producer_ref`,
-  sus valores con `field_changes` (sin datos personales) y registra su fuente en su `ready()`.
+  sus valores con `field_changes` (sin datos personales) y registra su fuente en su `ready()`, con
+  la columna de su registro (`record_fields`) y sus acciones (`audit_actions`: cuáles registran algo
+  nuevo y cuáles quitan; las demás son cambios). `apps/audit/tests/test_actions.py` falla ante una
+  acción sin clasificar.
 - **Sanidad** (`apps/health`):
   - **Catálogo de plagas y enfermedades** (`/api/pests-diseases`): como el de variedades, solo pide
     sesión para consultarlo y no se pagina; registrar, editar, activar y desactivar piden

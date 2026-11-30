@@ -268,6 +268,7 @@ SPECTACULAR_SETTINGS = {
         "AuditValueKindEnum": "apps.common.contracts.audit_log.KINDS",
         "AuditHiddenReasonEnum": "apps.common.contracts.audit_log.HIDDEN_REASONS",
         "AuditRecordTypeEnum": "apps.common.contracts.audit_log.AUDIT_RECORD_TYPES",
+        "AuditActionGroupEnum": "apps.common.contracts.audit_log.ACTION_GROUPS",
     },
 }
 

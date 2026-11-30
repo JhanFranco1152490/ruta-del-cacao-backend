@@ -5,6 +5,7 @@ from apps.common.contracts.audit_log import (
     KIND_DATE,
     KIND_NUMBER,
     AuditSource,
+    audit_actions,
     audit_changes,
     audit_entry,
     audit_events,
@@ -42,7 +43,8 @@ WAREHOUSE_KINDS = {"is_active": KIND_BOOL}
 
 
 def stock_events(producer_id, **filters):
-    return audit_events(StockAuditEvent.objects.all(), producer_id, **filters)
+    queryset = StockAuditEvent.objects.all()
+    return audit_events(queryset, producer_id, record_fields=("lot_id",), **filters)
 
 
 def describe_stock(ids):
@@ -76,7 +78,8 @@ def describe_stock(ids):
 
 
 def warehouse_events(producer_id, **filters):
-    return audit_events(WarehouseAuditEvent.objects.all(), producer_id, **filters)
+    queryset = WarehouseAuditEvent.objects.all()
+    return audit_events(queryset, producer_id, record_fields=("warehouse_ref",), **filters)
 
 
 def describe_warehouses(ids):
@@ -100,5 +103,21 @@ def describe_warehouses(ids):
     ]
 
 
-STOCK_SOURCE = AuditSource(events=stock_events, describe=describe_stock)
-WAREHOUSE_SOURCE = AuditSource(events=warehouse_events, describe=describe_warehouses)
+STOCK_SOURCE = AuditSource(
+    events=stock_events,
+    describe=describe_stock,
+    actions=audit_actions(
+        StockAuditEvent.Action.choices,
+        added=(StockAuditEvent.Action.ENTERED, StockAuditEvent.Action.EXITED),
+        removed=(StockAuditEvent.Action.EXIT_VOIDED,),
+    ),
+)
+WAREHOUSE_SOURCE = AuditSource(
+    events=warehouse_events,
+    describe=describe_warehouses,
+    actions=audit_actions(
+        WarehouseAuditEvent.Action.choices,
+        added=(WarehouseAuditEvent.Action.CREATED,),
+        removed=(WarehouseAuditEvent.Action.DELETED,),
+    ),
+)

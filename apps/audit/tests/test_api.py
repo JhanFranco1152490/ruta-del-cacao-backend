@@ -232,9 +232,114 @@ def test_the_options_bring_the_accounts_and_the_record_types(auth_client, estate
     names = [actor["full_name"] for actor in response.data["actors"]]
     assert "Luis Peña" in names
     assert [kind["value"] for kind in response.data["record_types"]] == list(AUDIT_RECORD_TYPES)
-    assert response.data["record_types"][0] == {"value": "farm", "label": "Finca"}
+    farm = response.data["record_types"][0]
+    assert (farm["value"], farm["label"]) == ("farm", "Finca")
 
 
 def test_every_record_type_was_registered_by_its_app():
     for record_type in AUDIT_RECORD_TYPES:
         assert audit_source(record_type)
+
+
+def test_a_group_of_actions_is_filtered_across_every_type(auth_client, estate):
+    estate.farm_event(0)
+    voided = estate.sale_event(1)
+    created = record_farm_audit_event(
+        farm=estate.farm, actor=estate.owner, action="created", changed_fields=["name"]
+    )
+    client = auth_client(estate.owner)
+
+    assert ids(client.get(URL, {"action_group": "removed"})) == [str(voided.pk)]
+    assert ids(client.get(URL, {"action_group": "added"})) == [str(created.pk)]
+    assert len(ids(client.get(URL, {"action_group": "changed"}))) == 1
+
+
+def test_one_action_of_a_type_is_filtered(auth_client, estate):
+    updated = estate.farm_event(0)
+    record_farm_audit_event(
+        farm=estate.farm, actor=estate.owner, action="created", changed_fields=["name"]
+    )
+
+    response = auth_client(estate.owner).get(URL, {"record_type": "farm", "action": "updated"})
+
+    assert ids(response) == [str(updated.pk)]
+
+
+def test_a_group_a_type_never_has_returns_nothing(auth_client, estate):
+    estate.farm_event(0)
+    client = auth_client(estate.owner)
+
+    response = client.get(URL, {"record_type": "plot_characterization", "action_group": "removed"})
+
+    assert ids(response) == []
+    assert response.data["count"] == 0
+
+
+def test_one_record_shows_only_its_own_changes(auth_client, estate):
+    mine = estate.farm_event(0)
+    other_farm = FarmFactory(producer=estate.producer, name="El Mirador")
+    record_farm_audit_event(
+        farm=other_farm, actor=estate.owner, action="updated", changed_fields=["name"]
+    )
+
+    response = auth_client(estate.owner).get(
+        URL, {"record_type": "farm", "record_id": str(estate.farm.pk)}
+    )
+
+    assert ids(response) == [str(mine.pk)]
+
+
+def test_the_record_of_another_producer_shows_nothing(auth_client, estate):
+    stranger = Estate()
+    stranger.farm_event(0)
+
+    response = auth_client(estate.owner).get(
+        URL, {"record_type": "farm", "record_id": str(stranger.farm.pk)}
+    )
+
+    assert ids(response) == []
+
+
+def test_a_deleted_account_keeps_its_deletion_under_its_id(auth_client, estate):
+    gone = uuid.uuid4()
+    record_account_event(
+        AccountManagementEvent.EventType.ACCOUNT_DELETED,
+        uuid.uuid4(),
+        actor=estate.owner,
+        target_user_ref=gone,
+        producer_ref=estate.producer.pk,
+    )
+
+    response = auth_client(estate.owner).get(URL, {"record_type": "account", "record_id": gone})
+
+    assert len(ids(response)) == 1
+
+
+@pytest.mark.parametrize(
+    "params, field",
+    [
+        ({"action": "updated"}, "action"),
+        ({"record_id": str(uuid.uuid4())}, "record_id"),
+        ({"record_type": "farm", "action": "voided"}, "action"),
+        ({"action_group": "all"}, "action_group"),
+        ({"record_type": "farm", "record_id": "la-esperanza"}, "record_id"),
+    ],
+)
+def test_a_filter_that_does_not_fit_is_a_validation_error(auth_client, estate, params, field):
+    response = auth_client(estate.owner).get(URL, params)
+
+    assert (response.status_code, response.data["code"]) == (400, "validation_error")
+    assert field in response.data["fields"]
+
+
+def test_the_options_offer_the_groups_and_the_actions_of_each_type(auth_client, estate):
+    response = auth_client(estate.owner).get(f"{URL}/options")
+
+    assert response.data["action_groups"] == [
+        {"value": "added", "label": "Registros nuevos"},
+        {"value": "changed", "label": "Cambios"},
+        {"value": "removed", "label": "Eliminaciones y anulaciones"},
+    ]
+    sale = next(item for item in response.data["record_types"] if item["value"] == "sale")
+    assert {"value": "voided", "label": "Venta anulada"} in sale["actions"]
+    assert set(sale) == {"value", "label", "actions"}

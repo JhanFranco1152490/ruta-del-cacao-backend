@@ -84,6 +84,7 @@ def test_audit_events_keeps_the_events_of_the_producer_in_the_local_period_by_th
     rows = audit_events(
         FarmAuditEvent.objects.all(),
         farm.producer_id,
+        record_fields=("farm_ref",),
         date_from=date(2026, 11, 14),
         date_to=date(2026, 11, 14),
         actor_id=author.pk,

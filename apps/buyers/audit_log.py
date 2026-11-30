@@ -4,6 +4,7 @@ valor: el historial no los guarda."""
 from apps.common.contracts.audit_log import (
     KIND_BOOL,
     AuditSource,
+    audit_actions,
     audit_changes,
     audit_entry,
     audit_events,
@@ -27,7 +28,8 @@ KINDS = {"is_active": KIND_BOOL}
 
 
 def events(producer_id, **filters):
-    return audit_events(BuyerAuditEvent.objects.all(), producer_id, **filters)
+    queryset = BuyerAuditEvent.objects.all()
+    return audit_events(queryset, producer_id, record_fields=("buyer_ref",), **filters)
 
 
 def _label(event) -> str:
@@ -59,4 +61,12 @@ def describe(ids):
     ]
 
 
-SOURCE = AuditSource(events=events, describe=describe)
+SOURCE = AuditSource(
+    events=events,
+    describe=describe,
+    actions=audit_actions(
+        BuyerAuditEvent.Action.choices,
+        added=(BuyerAuditEvent.Action.CREATED,),
+        removed=(BuyerAuditEvent.Action.DELETED,),
+    ),
+)

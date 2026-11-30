@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.common.contracts.audit_log import (
+    ACTION_GROUPS,
     AUDIT_RECORD_TYPES,
     HIDDEN_REASONS,
     KINDS,
@@ -56,11 +57,23 @@ class AuditOptionActorSerializer(AuditActorSerializer):
     is_active = serializers.BooleanField()
 
 
+class AuditActionOptionSerializer(serializers.Serializer):
+    value = serializers.CharField()
+    label = serializers.CharField()
+
+
+class AuditActionGroupOptionSerializer(serializers.Serializer):
+    value = serializers.ChoiceField(choices=ACTION_GROUPS)
+    label = serializers.CharField()
+
+
 class AuditRecordTypeOptionSerializer(serializers.Serializer):
     value = serializers.ChoiceField(choices=AUDIT_RECORD_TYPES)
     label = serializers.CharField()
+    actions = AuditActionOptionSerializer(many=True)
 
 
 class AuditOptionsSerializer(serializers.Serializer):
     actors = AuditOptionActorSerializer(many=True)
     record_types = AuditRecordTypeOptionSerializer(many=True)
+    action_groups = AuditActionGroupOptionSerializer(many=True)

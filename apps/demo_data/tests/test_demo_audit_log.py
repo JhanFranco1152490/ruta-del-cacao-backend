@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.accounts.tests.factories import UserFactory
+from apps.common.contracts.audit_log import AUDIT_RECORD_TYPES
 from apps.common.serializers import full_name
 from apps.demo_data.catalog import (
     DEMO_FOREMAN_EMAIL,
@@ -105,6 +106,24 @@ def test_the_filters_work_on_the_seed(auth_client, seeded):
     assert {entry["actor"]["id"] for entry in by_foreman} == {str(foreman.pk)}
     assert {entry["record_type"] for entry in harvests} == {"harvest"}
     assert of_today
+
+
+def test_every_type_filters_by_one_record_and_by_one_action(auth_client, seeded):
+    # Cada historial dice en qué columna guarda su registro y su acción: se comprueba en todos.
+    for record_type in AUDIT_RECORD_TYPES:
+        of_type = entries(auth_client, record_type=record_type)
+        assert of_type, record_type
+        record_id, action = of_type[0]["record"]["id"], of_type[0]["action"]
+
+        of_record = entries(auth_client, record_type=record_type, record_id=record_id)
+        of_action = entries(auth_client, record_type=record_type, action=action)
+
+        assert [e["id"] for e in of_record] == [
+            e["id"] for e in of_type if e["record"]["id"] == record_id
+        ], record_type
+        assert [e["id"] for e in of_action] == [
+            e["id"] for e in of_type if e["action"] == action
+        ], record_type
 
 
 def test_the_foreman_cannot_see_the_log(auth_client, seeded):

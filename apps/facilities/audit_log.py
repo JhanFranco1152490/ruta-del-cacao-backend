@@ -4,6 +4,7 @@ from apps.common.contracts.audit_log import (
     KIND_BOOL,
     KIND_NUMBER,
     AuditSource,
+    audit_actions,
     audit_changes,
     audit_entry,
     audit_events,
@@ -28,7 +29,8 @@ KINDS = {"capacity_kg": KIND_NUMBER, "is_active": KIND_BOOL}
 
 
 def events(producer_id, **filters):
-    return audit_events(PostharvestFacilityAuditEvent.objects.all(), producer_id, **filters)
+    queryset = PostharvestFacilityAuditEvent.objects.all()
+    return audit_events(queryset, producer_id, record_fields=("facility_ref",), **filters)
 
 
 def _label(event) -> str:
@@ -70,4 +72,12 @@ def describe(ids):
     ]
 
 
-SOURCE = AuditSource(events=events, describe=describe)
+SOURCE = AuditSource(
+    events=events,
+    describe=describe,
+    actions=audit_actions(
+        PostharvestFacilityAuditEvent.Action.choices,
+        added=(PostharvestFacilityAuditEvent.Action.CREATED,),
+        removed=(PostharvestFacilityAuditEvent.Action.DELETED,),
+    ),
+)

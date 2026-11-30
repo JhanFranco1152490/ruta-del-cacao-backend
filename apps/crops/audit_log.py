@@ -8,7 +8,13 @@ from datetime import date
 
 from django.db.models import Q
 
-from apps.common.contracts.audit_log import AuditSource, audit_changes, audit_entry, audit_events
+from apps.common.contracts.audit_log import (
+    AuditSource,
+    audit_actions,
+    audit_changes,
+    audit_entry,
+    audit_events,
+)
 from apps.common.formatting import format_number, month_and_year
 
 from .choices import ManagementSystem, Propagation, ShadeType, Stage
@@ -27,7 +33,8 @@ FIELDS = tuple(LABELS)
 
 
 def events(producer_id, **filters):
-    return audit_events(PlotCharacterizationAuditEvent.objects.all(), producer_id, **filters)
+    queryset = PlotCharacterizationAuditEvent.objects.all()
+    return audit_events(queryset, producer_id, record_fields=("plot_id",), **filters)
 
 
 def planting_text(row: dict) -> str:
@@ -99,4 +106,11 @@ def describe(ids):
     ]
 
 
-SOURCE = AuditSource(events=events, describe=describe)
+SOURCE = AuditSource(
+    events=events,
+    describe=describe,
+    actions=audit_actions(
+        PlotCharacterizationAuditEvent.Action.choices,
+        added=(PlotCharacterizationAuditEvent.Action.CREATED,),
+    ),
+)

@@ -13,6 +13,7 @@ from django.db.models import CharField, Value
 from rest_framework.exceptions import ValidationError
 
 from apps.common.contracts.audit_log import (
+    ACTION_GROUP_LABELS,
     AUDIT_RECORD_TYPES,
     RECORD_TYPE_LABELS,
     AuditActor,
@@ -28,6 +29,7 @@ from ..exceptions import AuditFilterNotFound
 class AuditOptions:
     actors: list[AuditActor]
     record_types: list[dict]
+    action_groups: list[dict]
 
 
 def _producer_of(actor, filters: dict):
@@ -44,6 +46,40 @@ def _producer_of(actor, filters: dict):
     return producer_id, actors
 
 
+def _ensure_action_of_the_type(filters: dict) -> None:
+    action = filters.get("action")
+    if action is None:
+        return
+    offered = audit_source(filters["record_type"]).actions
+    if action not in {each.value for each in offered}:
+        raise ValidationError({"action": ["No es una acción de ese tipo de registro."]})
+
+
+def _asked_actions(source, filters: dict) -> list[str] | None:
+    """Las acciones de una fuente que cumplen el filtro de grupo y de acción; `None` si no se pidió
+    ninguno."""
+    group, action = filters.get("action_group"), filters.get("action")
+    if group is None and action is None:
+        return None
+    return [
+        each.value
+        for each in source.actions
+        if group in (None, each.group) and action in (None, each.value)
+    ]
+
+
+def _events_of(record_type: str, producer_id, filters: dict):
+    source = audit_source(record_type)
+    return source.events(
+        producer_id,
+        date_from=filters.get("from"),
+        date_to=filters.get("to"),
+        actor_id=filters.get("actor"),
+        actions=_asked_actions(source, filters),
+        record_id=filters.get("record_id"),
+    ).annotate(record_type=Value(record_type, output_field=CharField()))
+
+
 def audit_log_rows(actor, filters: dict):
     """La unión de los eventos que cumplen los filtros, ordenada y sin evaluar: la paginación la
     corta en la base. Cada fila trae `id`, `occurred_at`, `actor_id` y `record_type`."""
@@ -51,19 +87,9 @@ def audit_log_rows(actor, filters: dict):
     actor_id = filters.get("actor")
     if actor_id is not None and actor_id not in {account.id for account in actors}:
         raise AuditFilterNotFound("actor")
+    _ensure_action_of_the_type(filters)
     types = [filters["record_type"]] if "record_type" in filters else list(AUDIT_RECORD_TYPES)
-    queries = [
-        audit_source(record_type)
-        .events(
-            producer_id,
-            date_from=filters.get("from"),
-            date_to=filters.get("to"),
-            actor_id=actor_id,
-        )
-        .annotate(record_type=Value(record_type, output_field=CharField()))
-        for record_type in types
-    ]
-    first, *others = queries
+    first, *others = [_events_of(record_type, producer_id, filters) for record_type in types]
     rows = first.union(*others, all=True) if others else first
     return rows.order_by("-occurred_at", "-id")
 
@@ -80,12 +106,21 @@ def describe_rows(rows) -> list[AuditEntry]:
     return [entries[row["id"]] for row in rows if row["id"] in entries]
 
 
+def _record_type_option(record_type: str) -> dict:
+    actions = audit_source(record_type).actions
+    return {
+        "value": record_type,
+        "label": RECORD_TYPE_LABELS[record_type],
+        "actions": [{"value": each.value, "label": each.label} for each in actions],
+    }
+
+
 def audit_options(actor, filters: dict) -> AuditOptions:
     _producer_id, actors = _producer_of(actor, filters)
     return AuditOptions(
         actors=actors,
-        record_types=[
-            {"value": record_type, "label": RECORD_TYPE_LABELS[record_type]}
-            for record_type in AUDIT_RECORD_TYPES
+        record_types=[_record_type_option(record_type) for record_type in AUDIT_RECORD_TYPES],
+        action_groups=[
+            {"value": group, "label": label} for group, label in ACTION_GROUP_LABELS.items()
         ],
     )

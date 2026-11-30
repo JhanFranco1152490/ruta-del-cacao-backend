@@ -4,6 +4,7 @@ from apps.common.contracts.audit_log import (
     KIND_BOOL,
     KIND_NUMBER,
     AuditSource,
+    audit_actions,
     audit_changes,
     audit_entry,
     audit_events,
@@ -28,7 +29,8 @@ NOT_SHOWN = ("boundary",)
 
 
 def events(producer_id, **filters):
-    return audit_events(PlotAuditEvent.objects.all(), producer_id, **filters)
+    queryset = PlotAuditEvent.objects.all()
+    return audit_events(queryset, producer_id, record_fields=("plot_ref",), **filters)
 
 
 def _label(event) -> str:
@@ -60,4 +62,12 @@ def describe(ids):
     ]
 
 
-SOURCE = AuditSource(events=events, describe=describe)
+SOURCE = AuditSource(
+    events=events,
+    describe=describe,
+    actions=audit_actions(
+        PlotAuditEvent.Action.choices,
+        added=(PlotAuditEvent.Action.CREATED,),
+        removed=(PlotAuditEvent.Action.DELETED,),
+    ),
+)

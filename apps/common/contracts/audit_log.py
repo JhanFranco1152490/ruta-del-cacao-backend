@@ -5,17 +5,23 @@ bitácora los junta en una sola lista, de lo más reciente a lo más antiguo. Ni
 otra (ver AGENTS.md): cada dueña registra en su `ready()`, por cada tipo de registro suyo, una
 fuente con dos funciones:
 
-- `events(producer_id, *, date_from, date_to, actor_id)`: un queryset de sus eventos con solo `id`,
-  `occurred_at` y `actor_id`, para que la bitácora los una y pagine en la base;
+- `events(producer_id, *, date_from, date_to, actor_id, actions, record_id)`: un queryset de sus
+  eventos con solo `id`, `occurred_at` y `actor_id`, para que la bitácora los una y pagine en la
+  base;
 - `describe(ids)`: los eventos de una página como `AuditEntry`, ya traducidos (nombres en vez de
   ids, etiquetas, datos personales ocultos), nunca modelos.
+
+Con ellas declara las acciones de su historial (`audit_actions`), que se ofrecen para filtrar.
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from functools import reduce
+from operator import or_
 from typing import Any
 
+from django.db.models import Q
 from django.utils import timezone
 
 from ..serializers import full_name
@@ -80,6 +86,17 @@ KINDS = (KIND_TEXT, KIND_NUMBER, KIND_DATE, KIND_DATETIME, KIND_BOOL)
 # Lo que no es un valor: 0 y False sí lo son.
 EMPTY_VALUES = (None, "")
 
+# Qué le hace una acción a lo registrado: permite filtrar sin elegir antes el tipo de registro.
+ACTION_ADDED = "added"
+ACTION_CHANGED = "changed"
+ACTION_REMOVED = "removed"
+ACTION_GROUP_LABELS = {
+    ACTION_ADDED: "Registros nuevos",
+    ACTION_CHANGED: "Cambios",
+    ACTION_REMOVED: "Eliminaciones y anulaciones",
+}
+ACTION_GROUPS = tuple(ACTION_GROUP_LABELS)
+
 
 @dataclass(frozen=True)
 class AuditChange:
@@ -119,9 +136,34 @@ class AuditActor:
 
 
 @dataclass(frozen=True)
+class AuditAction:
+    value: str
+    label: str
+    group: str
+
+
+@dataclass(frozen=True)
 class AuditSource:
     events: Callable[..., Any]
     describe: Callable[[list], list[AuditEntry]]
+    actions: tuple[AuditAction, ...]
+
+
+def audit_actions(
+    choices: Iterable[tuple[str, str]], *, added: Iterable[str] = (), removed: Iterable[str] = ()
+) -> tuple[AuditAction, ...]:
+    """Las acciones de un historial, en su orden, cada una con su grupo: lo que no registra algo
+    nuevo ni quita nada es un cambio."""
+    choices = tuple(choices)
+    groups = {value: ACTION_ADDED for value in added}
+    groups.update({value: ACTION_REMOVED for value in removed})
+    unknown = set(groups) - {value for value, _label in choices}
+    if unknown:
+        raise ValueError(f"El historial no tiene las acciones: {sorted(unknown)}")
+    return tuple(
+        AuditAction(str(value), str(label), groups.get(value, ACTION_CHANGED))
+        for value, label in choices
+    )
 
 
 _sources = SourceRegistry("de la bitácora", AUDIT_RECORD_TYPES)
@@ -167,13 +209,19 @@ def audit_events(
     queryset,
     producer_id,
     *,
+    record_fields: Sequence[str],
     date_from: date | None = None,
     date_to: date | None = None,
     actor_id=None,
+    actions: Sequence[str] | None = None,
+    record_id=None,
+    action_field: str = "action",
     producer_field: str = "producer_ref",
 ):
-    """Los eventos de `queryset` de ese productor que cumplen el periodo y el autor, con solo
-    `id`, `occurred_at` y `actor_id`: lo que la bitácora une. No consulta la base."""
+    """Los eventos de `queryset` de ese productor que cumplen los filtros, con solo `id`,
+    `occurred_at` y `actor_id`: lo que la bitácora une. `record_fields` son las columnas donde el
+    historial guarda su registro (con cualquiera basta). Sin acciones en `actions` no queda
+    ninguno. No consulta la base."""
     events = queryset.filter(**{producer_field: producer_id})
     start, end = local_day_bounds(date_from, date_to)
     if start is not None:
@@ -182,6 +230,10 @@ def audit_events(
         events = events.filter(occurred_at__lt=end)
     if actor_id is not None:
         events = events.filter(actor_id=actor_id)
+    if actions is not None:
+        events = events.filter(**{f"{action_field}__in": actions})
+    if record_id is not None:
+        events = events.filter(reduce(or_, (Q(**{name: record_id}) for name in record_fields)))
     return events.values("id", "occurred_at", "actor_id")
 
 

@@ -49,7 +49,7 @@ def test_the_first_version_brings_what_it_had():
     assert changes["shade_type"].before is None
     assert changes["shade_type"].after == "Sombra permanente"
     assert changes["plantings"].after == (
-        "CCN-51: 1800 árboles, sembrada en 2017-04, Injerto o clon, Producción estable"
+        "CCN-51: 1.800 árboles, sembrada en abril de 2017, Injerto o clon, Producción estable"
     )
 
 

@@ -3,7 +3,6 @@
 from apps.common.contracts.audit_log import (
     KIND_DATE,
     KIND_DATETIME,
-    KIND_NUMBER,
     AuditSource,
     audit_changes,
     audit_entry,
@@ -11,6 +10,8 @@ from apps.common.contracts.audit_log import (
     names_by_id,
     referenced_ids,
 )
+from apps.common.files import JPEG, PDF, PNG
+from apps.common.formatting import format_file_size, format_number
 from apps.common.serializers import full_name
 
 from .models import Grade, Sale, SaleAuditEvent
@@ -32,14 +33,16 @@ LABELS = {
     "void_reason": "Motivo de la anulación",
     "invoice_name": "Soporte",
     "invoice_content_type": "Tipo de archivo del soporte",
-    "invoice_size": "Tamaño del soporte (bytes)",
+    "invoice_size": "Tamaño del soporte",
     "invoice_uploaded_at": "Soporte cargado el",
 }
 KINDS = {
     "sale_date": KIND_DATE,
     "voided_at": KIND_DATETIME,
-    "invoice_size": KIND_NUMBER,
     "invoice_uploaded_at": KIND_DATETIME,
+}
+INVOICE_TYPES = {
+    file_format.content_type: file_format.extension.upper() for file_format in (PDF, JPEG, PNG)
 }
 # El nombre con que se guarda el archivo del soporte es interno.
 SKIP = ("invoice",)
@@ -50,21 +53,32 @@ def events(producer_id, **filters):
 
 
 def line_text(row: dict) -> str:
-    """«000123-F02-P05-260314-1 · G1 · 20.0 kg a $ 18.500 por kg»."""
-    price = f"$ {row['price_per_kg']:,}".replace(",", ".")
+    """«000123-F02-P05-260314-1 · G1 · 20,0 kg a $ 18.500 por kg»."""
     grade = GRADES.get(row["grade"], row["grade"])
-    return f"{row['lot']} · {grade} · {row['quantity_kg']} kg a {price} por kg"
+    quantity = format_number(row["quantity_kg"], 1)
+    price = format_number(row["price_per_kg"], 0)
+    return f"{row['lot']} · {grade} · {quantity} kg a $ {price} por kg"
 
 
-def _with_lines_as_text(changes: dict) -> dict:
-    lines = changes.get("lines")
-    if not lines:
-        return changes
+def _lines_text(rows) -> str | None:
+    return "; ".join(line_text(row) for row in rows) if rows else None
 
-    def text(rows):
-        return "; ".join(line_text(row) for row in rows) if rows else None
 
-    return {**changes, "lines": {side: text(lines.get(side)) for side in ("before", "after")}}
+def _size_text(size) -> str | None:
+    return None if size is None else format_file_size(size)
+
+
+# Lo guardado que no se lee tal cual: las líneas de la venta y el tamaño del soporte.
+AS_TEXT = {"lines": _lines_text, "invoice_size": _size_text}
+
+
+def _readable(changes: dict) -> dict:
+    texts = {
+        field: {side: as_text(changes[field].get(side)) for side in ("before", "after")}
+        for field, as_text in AS_TEXT.items()
+        if changes.get(field)
+    }
+    return {**changes, **texts}
 
 
 def describe(ids):
@@ -73,6 +87,7 @@ def describe(ids):
         "farm": names_by_id(Farm, referenced_ids(found, "farm"), lambda farm: farm.name),
         "buyer": names_by_id(Buyer, referenced_ids(found, "buyer"), lambda buyer: buyer.name),
         "voided_by": names_by_id(Account, referenced_ids(found, "voided_by"), full_name),
+        "invoice_content_type": INVOICE_TYPES,
     }
     return [
         audit_entry(
@@ -83,7 +98,7 @@ def describe(ids):
             record_label=event.sale.code,
             record_deleted=False,
             changes=audit_changes(
-                _with_lines_as_text(event.changes or {}),
+                _readable(event.changes or {}),
                 changed_fields=event.changed_fields,
                 labels=LABELS,
                 kinds=KINDS,

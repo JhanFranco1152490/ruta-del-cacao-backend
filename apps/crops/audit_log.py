@@ -4,9 +4,12 @@ La ficha guarda en cada cambio su versión completa (`snapshot`), no los campos 
 anterior de un cambio es la versión anterior de la misma parcela.
 """
 
+from datetime import date
+
 from django.db.models import Q
 
 from apps.common.contracts.audit_log import AuditSource, audit_changes, audit_entry, audit_events
+from apps.common.formatting import format_number, month_and_year
 
 from .choices import ManagementSystem, Propagation, ShadeType, Stage
 from .models import PlotCharacterizationAuditEvent
@@ -28,9 +31,11 @@ def events(producer_id, **filters):
 
 
 def planting_text(row: dict) -> str:
-    """Una siembra como se lee: «CCN-51: 1800 árboles, sembrada en 2017-04, Injerto o clon,
+    """Una siembra como se lee: «CCN-51: 1.800 árboles, sembrada en abril de 2017, Injerto o clon,
     Producción estable». Las versiones viejas no guardaban la propagación ni la etapa."""
-    parts = [f"{row['tree_count']} árboles", f"sembrada en {row['planting_date']}"]
+    planted = date.fromisoformat(f"{row['planting_date'][:7]}-01")
+    trees = format_number(row["tree_count"], 0)
+    parts = [f"{trees} árboles", f"sembrada en {month_and_year(planted)}"]
     if row.get("propagation"):
         parts.append(dict(Propagation.choices).get(row["propagation"], row["propagation"]))
     if row.get("stage"):
@@ -82,7 +87,7 @@ def describe(ids):
             "plot_characterization",
             record_id=event.plot_id,
             record_label=f"Ficha de {event.plot.code}",
-            # La ficha se elimina con su parcela, y su historial con ella.
+            # Una parcela con ficha no se elimina.
             record_deleted=False,
             changes=audit_changes(
                 snapshot_changes(previous.get((event.plot_id, event.version - 1)), event.snapshot),

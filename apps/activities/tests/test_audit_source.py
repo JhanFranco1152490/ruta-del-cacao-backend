@@ -45,7 +45,23 @@ def test_the_inputs_used_are_shown_by_their_names():
 
     [change] = _describe(event)[0].changes
 
-    assert (change.label, change.before, change.after) == ("Insumos usados", None, "Urea: 2.000")
+    assert (change.label, change.before, change.after) == ("Insumos usados", None, "Urea: 2")
+
+
+def test_the_quantities_used_are_written_with_a_decimal_comma():
+    activity = AgriculturalActivityFactory()
+    urea = AgriculturalInputFactory(name="Urea", producer=activity.plot.farm.producer)
+    event = record_activity_event(
+        activity=activity,
+        actor=None,
+        action="completed",
+        before={"inputs": None},
+        after={"inputs": [{"input_id": str(urea.pk), "quantity": "1250.500"}]},
+    )
+
+    [change] = _describe(event)[0].changes
+
+    assert change.after == "Urea: 1.250,5"
 
 
 def test_a_deleted_activity_is_named_by_what_its_event_kept():

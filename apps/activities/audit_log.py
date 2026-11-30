@@ -9,6 +9,7 @@ from apps.common.contracts.audit_log import (
     names_by_id,
     referenced_ids,
 )
+from apps.common.formatting import format_number
 from apps.common.serializers import full_name
 
 from .choices import ActivityStatus, ActivityType
@@ -37,7 +38,7 @@ def events(producer_id, **filters):
 
 
 def _used_inputs(changes: dict, names: dict) -> dict:
-    """Los insumos usados (`[{input_id, quantity}]`) como texto: «Urea: 2.000»."""
+    """Los insumos usados (`[{input_id, quantity}]`) como texto: «Urea: 2,5»."""
     used = changes.get("inputs")
     if not used:
         return changes
@@ -46,7 +47,8 @@ def _used_inputs(changes: dict, names: dict) -> dict:
         if not rows:
             return None
         return "; ".join(
-            f"{names.get(str(row['input_id']), row['input_id'])}: {row['quantity']}"
+            f"{names.get(str(row['input_id']), row['input_id'])}: "
+            f"{format_number(row['quantity'])}"
             for row in rows
         )
 

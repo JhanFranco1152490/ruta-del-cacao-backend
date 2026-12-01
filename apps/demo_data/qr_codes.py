@@ -8,7 +8,7 @@ from apps.accounts.models import User
 from apps.lots.models import Lot, LotQrCode
 from apps.lots.services.qr import generate_lot_qr
 
-from .catalog import DEMO_FARM
+from .catalog import DEMO_FARM, SEASON_SALE_NOTE
 
 
 def seed_lot_qr_codes(owner: User) -> list[str]:
@@ -21,7 +21,7 @@ def seed_lot_qr_codes(owner: User) -> list[str]:
 
 def _sold_lot(owner):
     # Con líneas de venta vigentes: sin la primera condición, `voided_at__isnull` también da los
-    # lotes sin ventas.
+    # lotes sin ventas. Los de meses anteriores no cuentan: el de la demostración es el de hoy.
     return (
         Lot.objects.filter(
             harvest__plot__farm__producer=owner.producer,
@@ -29,6 +29,7 @@ def _sold_lot(owner):
             sale_lines__isnull=False,
             sale_lines__sale__voided_at__isnull=True,
         )
+        .exclude(sale_lines__sale__notes=SEASON_SALE_NOTE)
         .distinct()
         .order_by("code")
         .first()

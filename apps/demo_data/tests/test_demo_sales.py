@@ -8,7 +8,7 @@ import pytest
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.demo_data.catalog import DEMO_FARM, DEMO_SALES_MANAGER_EMAIL
+from apps.demo_data.catalog import DEMO_FARM, DEMO_SALES_MANAGER_EMAIL, SEASON_SALE_NOTE
 from apps.demo_data.seed import seed_demo_data
 from apps.sales.models import Sale
 from apps.warehouse.models import StockBalance, StockExit
@@ -24,7 +24,8 @@ def seeded():
 
 
 def demo_sales():
-    return Sale.objects.filter(farm__name=DEMO_FARM)
+    """Las ventas de hoy, las de la demostración: las de meses anteriores van aparte."""
+    return Sale.objects.filter(farm__name=DEMO_FARM).exclude(notes=SEASON_SALE_NOTE)
 
 
 def manager():
@@ -32,8 +33,7 @@ def manager():
 
 
 def test_the_seed_leaves_two_registered_sales_and_a_voided_one(seeded):
-    registered = demo_sales().get(number=1)
-    without_invoice = demo_sales().get(number=2)
+    registered, without_invoice = demo_sales().filter(voided_at__isnull=True).order_by("number")
     voided = demo_sales().get(voided_at__isnull=False)
 
     assert registered.buyer.name == "Chocolates del Oriente S.A.S."

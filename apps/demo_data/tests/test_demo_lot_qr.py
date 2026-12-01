@@ -9,7 +9,7 @@ import json
 import pytest
 
 from apps.accounts.models import User
-from apps.demo_data.catalog import DEMO_FARM, DEMO_PRODUCER_EMAIL
+from apps.demo_data.catalog import DEMO_FARM, DEMO_PRODUCER_EMAIL, SEASON_SALE_NOTE
 from apps.demo_data.seed import seed_demo_data
 from apps.lots.choices import LotStatus
 from apps.lots.models import Lot, LotQrCode
@@ -30,6 +30,7 @@ def _sold_lot():
     return (
         _farm_lots()
         .filter(sale_lines__isnull=False, sale_lines__sale__voided_at__isnull=True)
+        .exclude(sale_lines__sale__notes=SEASON_SALE_NOTE)
         .distinct()
         .order_by("code")
         .first()

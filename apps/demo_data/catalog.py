@@ -68,6 +68,9 @@ HISTORY_PLOT = "L-02"
 # Nombre reservado para el cajón que se registra en vivo: la semilla lo libera para poder repetir.
 LIVE_FACILITY_NAME = "CF-01"
 
+# La nota de las ventas de meses anteriores: así las ventas de hoy se siembran aparte de ellas.
+SEASON_SALE_NOTE = "Venta de un lote de la temporada."
+
 # El Comercializador del productor de demostración. Trabaja con todas sus fincas: los compradores
 # son del productor y las ventas toman lotes de cualquiera de ellas.
 DEMO_SALES_MANAGER = {
@@ -171,6 +174,12 @@ DEMO_INPUTS = [
 # El segundo productor con cifras, para que el panel de la asociación compare más de una finca y se
 # vea que el productor de demostración solo ve lo suyo. Es Villa Rosa, de Rosa Elena Quintero (ver
 # PRODUCERS): una cosecha que llegó a bodega y se vendió, y otra reciente que aún no se seca.
+OPERATOR_FARM = "El Mirador"
+OPERATOR_PLOT = "M-01"
+OPERATOR_FACILITIES = [
+    {"facility_type": "fermentation_box", "name": "C-01", "capacity_kg": Decimal("300")},
+    {"facility_type": "solar_dryer", "name": "M-01", "capacity_kg": Decimal("400")},
+]
 SECOND_FARM = "Villa Rosa"
 SECOND_PLOT = "VR-1"
 SECOND_FACILITIES = [

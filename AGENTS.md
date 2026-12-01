@@ -1065,13 +1065,20 @@ uno nuevo se queda sin él. Las reglas comunes viven en `apps/common/admin.py`:
   Clasificado por ingresar y un lote con existencias), el directorio de compradores
   (`buyers.py`: uno de cada tipo y uno inactivo) y las ventas (`sales.py`, hechas por el
   Comercializador: una registrada con su soporte en PDF, otra registrada sin soporte a otro
-  comprador y otra anulada, que dejan existencias para registrar una venta más en vivo), el
-  **código QR** del lote vendido (`qr_codes.py`, generado por el Productor con el servicio; su página
+  comprador y otra anulada, que dejan existencias para registrar una venta más en vivo), la
+  **temporada** (`season.py`: cuatro cosechas de entre dos y cinco meses atrás, cada lote secado,
+  clasificado, ingresado y vendido completo en su mes, sin existencias; sin ellas las gráficas por
+  mes y los reportes por periodo muestran un solo mes. Sus ventas van antes que las de hoy en la
+  numeración y llevan una nota propia, que es como el resto de la semilla las distingue), el
+  **código QR** del lote vendido hoy (`qr_codes.py`, generado por el Productor con el servicio; su página
   pública muestra que no salen el comprador, los precios ni nadie, aunque el lote tenga ventas;
   el lote Clasificado de la calidad queda sin QR para generarlo en vivo y el Descartado no lo
   admite) y los avisos de la campana (corre `evaluate_alerts`). **Villa Rosa**, de otro productor
   (`second_producer.py`), recibe una vez un lote que llega a bodega y se vende en parte y una cosecha
-  por fermentar, para que el panel de la asociación compare más de una finca. El capataz de La Esperanza
+  por fermentar, para que el panel de la asociación compare más de una finca. **El Mirador**
+  (`operator_farm.py`) recibe lo que abre la cuenta del Operario: insumos, un cajón y una marquesina,
+  el monitoreo de hoy, una poda retrasada, un control de malezas hecho, un monitoreo del historial y
+  una cosecha conformada en lote, lista para fermentar. El capataz de La Esperanza
   tiene además el rol propio «Reportes de campo» (`reports.py`), que solo da el permiso de reportes:
   genera Producción, Calidad y Trazabilidad, y Comercialización le responde `403`. Al final, la
   semilla corre a la tarde del día de la cosecha el conformado de cada lote de demostración que

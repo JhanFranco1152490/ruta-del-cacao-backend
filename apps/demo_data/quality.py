@@ -102,7 +102,15 @@ def _quality_lots(owner, foreman, inspector, plot) -> list[str]:
     ]
 
 
-def _dried_lot(owner, foreman, plot, *, harvest_days_ago: int) -> Lot | None:
+def _dried_lot(
+    owner,
+    foreman,
+    plot,
+    *,
+    harvest_days_ago: int,
+    weight=QUALITY_LOT_KG,
+    dry_weight=QUALITY_DRY_KG,
+) -> Lot | None:
     """Una cosecha fermentada cinco días y secada cinco en la primera marquesina libre, con su
     peso seco. Sin cajón o sin marquesina libres, no se crea."""
     box = free_box(plot.farm)
@@ -110,7 +118,7 @@ def _dried_lot(owner, foreman, plot, *, harvest_days_ago: int) -> Lot | None:
     if box is None or dryer is None:
         return None
     lot = fermented_lot(
-        owner, foreman, plot, box, harvest_days_ago=harvest_days_ago, weight=QUALITY_LOT_KG
+        owner, foreman, plot, box, harvest_days_ago=harvest_days_ago, weight=weight
     )
     # La fermentación termina la madrugada del sexto día después de iniciar: se seca desde esa
     # tarde.
@@ -126,7 +134,7 @@ def _dried_lot(owner, foreman, plot, *, harvest_days_ago: int) -> Lot | None:
         {
             "ended_at": at_day(first_day - 4, 18),
             "final_moisture_pct": Decimal("7.0"),
-            "dry_weight_kg": QUALITY_DRY_KG,
+            "dry_weight_kg": dry_weight,
         },
     )
     return Lot.objects.get(pk=lot.pk)

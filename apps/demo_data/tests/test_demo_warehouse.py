@@ -8,7 +8,7 @@ import pytest
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.demo_data.catalog import DEMO_FARM, DEMO_QUALITY_EMAIL
+from apps.demo_data.catalog import DEMO_FARM, DEMO_QUALITY_EMAIL, SEASON_SALE_NOTE
 from apps.demo_data.seed import seed_demo_data
 from apps.farms.models import Farm
 from apps.lots.choices import LotStatus
@@ -24,7 +24,10 @@ def seeded():
 
 
 def demo_lots(status):
-    return Lot.objects.filter(harvest__plot__farm__name=DEMO_FARM, status=status)
+    """Los lotes de la demostración: los de meses anteriores, ya vendidos, van aparte."""
+    return Lot.objects.filter(harvest__plot__farm__name=DEMO_FARM, status=status).exclude(
+        sale_lines__sale__notes=SEASON_SALE_NOTE
+    )
 
 
 def counts():
@@ -87,8 +90,12 @@ def test_the_lot_with_exits_was_moved_to_another_shelf_without_losing_stock(seed
 
 
 def test_one_stored_lot_has_a_grade_that_ran_out(seeded):
-    depleted = StockBalance.objects.get(
-        lot__harvest__plot__farm__name=DEMO_FARM, quantity_kg=Decimal("0.0")
+    depleted = (
+        StockBalance.objects.filter(
+            lot__harvest__plot__farm__name=DEMO_FARM, quantity_kg=Decimal("0.0")
+        )
+        .exclude(lot__sale_lines__sale__notes=SEASON_SALE_NOTE)
+        .get()
     )
 
     assert depleted.grade == "g2"

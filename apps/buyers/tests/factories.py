@@ -25,6 +25,7 @@ def buyer_data(**overrides) -> dict:
         "identity_document": "900123456",
         "buyer_type": "chocolate_industry",
         "phone": "3001234567",
+        "data_authorization": True,
     }
     data.update(overrides)
     return data

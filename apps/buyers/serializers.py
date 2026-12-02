@@ -4,6 +4,7 @@ from rest_framework import serializers
 from apps.common.choices import DocumentType
 from apps.common.serializers import (
     ApiErrorSerializer,
+    DataAuthorizationField,
     RejectUnknownFieldsMixin,
     RequireVersionedChangeMixin,
 )
@@ -81,6 +82,12 @@ class BuyerCreateSerializer(BuyerWriteSerializer):
     # Solo lo manda la cuenta técnica, que no tiene un productor propio. Para cualquier otra
     # cuenta es el de la sesión y mandarlo es un error (ver `create_buyer`).
     producer_id = serializers.UUIDField(required=False)
+    data_authorization = DataAuthorizationField()
+
+    def to_model_data(self) -> dict:
+        data = super().to_model_data()
+        del data["data_authorization"]
+        return data
 
 
 class BuyerUpdateSerializer(RequireVersionedChangeMixin, BuyerWriteSerializer):

@@ -6,6 +6,7 @@ from django.db.models.functions import Lower
 
 from apps.common.audit import AuditEventBase
 from apps.common.choices import DocumentType
+from apps.common.data_authorization import DataAuthorizationRecord
 from apps.common.validators import validate_phone, validate_producer_document
 
 NAME_MIN_LENGTH = 2
@@ -15,7 +16,7 @@ DOCUMENT_UNIQUE_CONSTRAINT = "buyers_buyer_producer_document_unique"
 CONTACT_REQUIRED_CONSTRAINT = "buyers_buyer_phone_or_email"
 
 
-class Buyer(models.Model):
+class Buyer(DataAuthorizationRecord):
     """Un comprador del cacao de un productor. Es de todo el productor, no de una finca. Lo
     identifica su documento: dos compradores pueden llamarse igual."""
 

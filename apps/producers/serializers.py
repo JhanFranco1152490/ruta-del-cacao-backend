@@ -1,8 +1,9 @@
-from drf_spectacular.utils import extend_schema_field
+from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
 from apps.common.serializers import (
     ApiErrorSerializer,
+    DataAuthorizationField,
     RejectUnknownFieldsMixin,
     RequireVersionedChangeMixin,
 )
@@ -84,6 +85,15 @@ class ProducerSerializer(RejectUnknownFieldsMixin, serializers.ModelSerializer):
                 "activation_pending": not user.has_usable_password(),
             }
         ).data
+
+
+# Conserva el nombre del componente de la petición de alta en el esquema (`ProducerRequest`).
+@extend_schema_serializer(component_name="Producer")
+class ProducerCreateSerializer(ProducerSerializer):
+    data_authorization = DataAuthorizationField()
+
+    class Meta(ProducerSerializer.Meta):
+        fields = [*ProducerSerializer.Meta.fields, "data_authorization"]
 
 
 class ProducerDetailSerializer(ProducerSerializer):

@@ -84,6 +84,7 @@ def test_the_demo_flow_of_the_sales_manager(seeded, auth_client):
             "identity_document": "901234567",
             "buyer_type": "artisan_processor",
             "email": "pedidos.montana@example.com",
+            "data_authorization": True,
         },
         format="json",
     )
@@ -98,6 +99,7 @@ def test_the_demo_flow_of_the_sales_manager(seeded, auth_client):
             "identity_document": "900000001",
             "buyer_type": "chocolate_industry",
             "phone": "3009999999",
+            "data_authorization": True,
         },
         format="json",
     )

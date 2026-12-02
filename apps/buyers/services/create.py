@@ -48,6 +48,8 @@ def create_buyer(actor, data: dict) -> Buyer:
         inactive=ProducerInactive,
     )
     buyer = Buyer(producer_id=producer_id, created_by=actor if actor.pk else None, **data)
+    # Registrar es declarar que el comprador autorizó el tratamiento de sus datos.
+    buyer.record_data_authorization(actor)
     buyer.full_clean(validate_unique=False, validate_constraints=False)
     save_translating_unique(
         lambda: buyer.save(force_insert=True),

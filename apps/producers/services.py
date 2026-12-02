@@ -44,8 +44,11 @@ def get_producer(producer_id) -> Producer:
 
 
 @transaction.atomic
-def create_producer(data: dict) -> Producer:
+def create_producer(data: dict, *, authorized_by=None) -> Producer:
+    """`authorized_by` es quien declara que el productor autorizó el tratamiento de sus datos."""
     producer = Producer(member_code=next_member_code(), **data)
+    if authorized_by is not None:
+        producer.record_data_authorization(authorized_by)
     producer.full_clean(validate_unique=False, validate_constraints=False)
     _save_or_raise_duplicate(producer)
     return producer

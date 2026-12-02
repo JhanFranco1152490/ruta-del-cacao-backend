@@ -4,6 +4,7 @@ from django.conf import settings
 from django.db import models
 
 from apps.common.choices import DocumentType
+from apps.common.data_authorization import DataAuthorizationRecord
 from apps.common.municipalities import validate_municipality_code
 from apps.common.validators import validate_not_future, validate_phone, validate_producer_document
 
@@ -13,7 +14,7 @@ DOCUMENT_UNIQUE_CONSTRAINT = "producers_document_type_number_unique"
 PRODUCER_ROLE_CODE = "producer"
 
 
-class Producer(models.Model):
+class Producer(DataAuthorizationRecord):
     class Status(models.TextChoices):
         ACTIVE = "active", "Activo"
         INACTIVE = "inactive", "Inactivo"

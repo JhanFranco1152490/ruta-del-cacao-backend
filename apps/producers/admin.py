@@ -54,6 +54,9 @@ class ProducerAdmin(ServiceAdminMixin, admin.ModelAdmin):
         "version",
         "created_at",
         "updated_at",
+        "data_authorization_version",
+        "data_authorization_at",
+        "data_authorization_by",
     )
     fieldsets = (
         (
@@ -69,6 +72,16 @@ class ProducerAdmin(ServiceAdminMixin, admin.ModelAdmin):
             },
         ),
         ("Estado", {"fields": ("status", "version", "created_at", "updated_at")}),
+        (
+            "Autorización de datos",
+            {
+                "fields": (
+                    "data_authorization_version",
+                    "data_authorization_at",
+                    "data_authorization_by",
+                )
+            },
+        ),
     )
     actions = ("activate", "deactivate")
 

@@ -7,7 +7,13 @@ from apps.common.admin import ReadOnlyAdminMixin, ServiceAdminMixin, run_service
 
 from .access import roles_of
 from .auth.services import revoke_all_sessions
-from .models import AccountManagementEvent, AuthenticationEvent, Role, User
+from .models import (
+    AccountManagementEvent,
+    AuthenticationEvent,
+    PolicyAcceptance,
+    Role,
+    User,
+)
 from .requests import request_id_from
 from .scope import visible_users
 from .system_roles import PRODUCER
@@ -146,6 +152,13 @@ class AuthenticationEventAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     list_display = ("event_type", "outcome", "user", "occurred_at")
     list_filter = ("event_type", "outcome")
     readonly_fields = ("event_type", "outcome", "user", "request_id", "occurred_at")
+
+
+@admin.register(PolicyAcceptance)
+class PolicyAcceptanceAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    list_display = ("user", "version", "source", "accepted_at")
+    list_filter = ("version", "source")
+    readonly_fields = ("user", "version", "source", "accepted_at")
 
 
 @admin.register(Role)

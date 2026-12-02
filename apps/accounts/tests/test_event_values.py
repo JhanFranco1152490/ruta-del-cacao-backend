@@ -16,6 +16,7 @@ from apps.accounts.users.activation import activation_token_generator, confirm_a
 from apps.accounts.users.creation import create_account
 from apps.accounts.users.lifecycle import delete_account
 from apps.accounts.users.services import set_account_roles
+from apps.common.privacy import PRIVACY_POLICY_VERSION
 from apps.farms.tests.factories import FarmFactory
 from apps.producers.tests.factories import ProducerFactory
 
@@ -138,7 +139,7 @@ def test_activating_an_account_records_it_as_the_author():
     user = make_pending_user(producer=ProducerFactory())
     token = activation_token_generator.make_token(user)
 
-    confirm_activation(user, token, "Una frase segura 2026", uuid.uuid4())
+    confirm_activation(user, token, "Una frase segura 2026", uuid.uuid4(), PRIVACY_POLICY_VERSION)
 
     assert _last(EventType.ACCOUNT_ACTIVATED).actor_id == user.pk
 

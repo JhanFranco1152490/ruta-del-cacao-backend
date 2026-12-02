@@ -7,6 +7,15 @@ diseño están en [`AGENTS.md`](AGENTS.md); este archivo es la entrada rápida.
 
 ## Qué hace hoy
 
+### Sprint 4 (11/11 – 30/11/2026)
+
+| App | Qué cubre |
+| --- | --- |
+| `indicators` | Paneles de indicadores: el del productor (producción por parcela y por mes, calidad, existencias y ventas) y el de la asociación, por finca |
+| `reports` | Reportes del productor (producción, calidad, inventario, comercialización y trazabilidad) y de la asociación, en JSON y exportados a PDF, Excel o CSV |
+| `lots` | La historia de un lote, de la cosecha a la venta; su código QR y la **trazabilidad pública** sin sesión (`/api/public/lots/{token}`), sin precios, compradores ni personas |
+| `audit` | Bitácora de cambios del productor: los historiales de todas las apps en una sola lista, con quién cambió qué y cuándo. Solo la consulta el Productor |
+
 ### Sprint 3 (26/10 – 10/11/2026)
 
 | App | Qué cubre |
@@ -84,13 +93,21 @@ finca del productor de demostración:
 | Encargado de calidad (todas las fincas) | `calidad@example.com` | `CacaoDemo2026` |
 | Comercializador (todas las fincas) | `comercializador@example.com` | `CacaoDemo2026` |
 
-En La Esperanza deja insumos con existencias, cajones y una marquesina, labores en todos sus
+En La Esperanza deja insumos con existencias, cajones y marquesinas, labores en todos sus
 estados (programadas, una retrasada, una vencida y realizadas con insumos descontados), monitoreos
 del pasado (con una monilia atendida y una mazorca negra esperando control, y uno sin presencia),
-tres cosechas, lotes en cada estado de la cadena (fermentación, secado, calidad, bodega), un
-directorio de compradores, tres ventas (dos registradas y una anulada) y los avisos de la campana; y
-deja listo lo que piden las demostraciones en
-vivo (dos monitoreos programados para hoy, una variedad sembrada y el nombre `CF-01` libre).
+lotes en cada estado de la cadena (fermentación, secado, calidad, bodega), un directorio de
+compradores, ventas registradas y una anulada, el código QR de un lote vendido, cambios para la
+bitácora y los avisos de la campana; y deja listo lo que piden las demostraciones en vivo (dos
+monitoreos programados para hoy, una variedad sembrada y el nombre `CF-01` libre).
+
+Además:
+
+- **Los meses anteriores:** cuatro lotes de entre dos y cinco meses atrás, secados y vendidos, para
+  que los indicadores por mes y los reportes por periodo tengan qué comparar.
+- **El Mirador**, la finca del Operario: insumos, un cajón y una marquesina, labores, un monitoreo
+  del historial y una cosecha en lote lista para fermentar.
+- **Villa Rosa**, de otro productor: para que el panel de la asociación compare más de una finca.
 
 - Pasa por los mismos servicios que la API, así que respeta sus reglas y deja historial. Lo que los
   servicios no dejan crear en el pasado se crea hoy y se corre a su fecha.
@@ -134,8 +151,8 @@ python manage.py spectacular --validate --fail-on-warn --file /tmp/schema.yml
 ```
 
 Las pruebas necesitan el PostgreSQL del `.env` (crean y borran su propia base `test_*`): **no corras
-dos veces `pytest` a la vez**, porque se la borran entre sí. La suite completa tarda unos 35 a 40
-minutos; al cerrar el sprint 2 pasó con 3144 pruebas en verde.
+dos veces `pytest` a la vez**, porque se la borran entre sí. La suite completa corre en paralelo con
+`pytest -n 4` (en CI, `-n auto`); al cerrar el sprint 4 pasó con 5420 pruebas en verde.
 
 ## Entornos
 
@@ -159,6 +176,15 @@ Cada API sirve a la aplicación de su mismo entorno, y por eso en cada una:
 
 El `Procfile` corre `migrate`, `flushexpiredtokens` y `collectstatic` antes de levantar
 `gunicorn`. Toda la configuración sale de variables de entorno; en despliegue, `DEBUG=False`.
+
+**Al pasar el sprint 4 a un entorno:**
+
+- instalar las dependencias (los reportes suman `reportlab` y `XlsxWriter`) y correr `migrate`
+  (permisos de indicadores, reportes, QR y bitácora, y las columnas que la bitácora usa);
+- **antes de imprimir códigos QR**, dejar `FRONTEND_URL` en el dominio definitivo: la dirección queda
+  impresa en los sacos;
+- revisar `TRUSTED_PROXY_COUNT`: el límite de la página pública es por la IP del cliente;
+- si aún no existe, crear el servicio cron de `evaluate_alerts` (ver arriba).
 
 **Al pasar el sprint 2 a un entorno:** `migrate` (los empleados que ya existían quedan sin alcance
 salvo los de rol de una sola finca cuando el productor solo tiene una; los roles ya sembrados pierden

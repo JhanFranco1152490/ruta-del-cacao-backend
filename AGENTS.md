@@ -131,7 +131,7 @@ al lado, el modelo de datos está en `specs/arquitectura/001-modelo-datos-domini
   `lot_id_conflict`, `lot_invalid_status`, `duplicate_pest_disease_name`, `evidence_requires_done`,
   `evidence_limit_reached`, `fermentation_has_turns`, `fermentation_not_in_progress`,
   `fermentation_without_turns`, `turn_id_conflict`, `duplicate_turn_time`, `buyer_has_records`, `sale_voided`,
-  `lot_not_classified`, `lot_qr_already_exists` (409), `role_scope_conflict` (400), `role_in_use_outside_scope` (403),
+  `lot_not_classified`, `lot_qr_already_exists`, `policy_version_outdated` (409), `role_scope_conflict` (400), `role_in_use_outside_scope` (403),
   `role_scope_in_use` (409);
   `payload_too_large`, `evidence_too_large`, `invoice_too_large` (413);
   `unsupported_media_type`, `evidence_format_not_allowed`, `invoice_format_not_allowed` (415); `invalid_coordinates`,
@@ -188,6 +188,8 @@ al lado, el modelo de datos está en `specs/arquitectura/001-modelo-datos-domini
   reglas de acceso que al desactivar. Los historiales donde la cuenta era actor quedan con el actor
   en nulo, y el evento `account_deleted` guarda solo su id (`target_user_ref`, sin FK). Una tabla
   nueva que apunte a la cuenta usa `SET_NULL` o `PROTECT`; con `PROTECT` la cuenta no se elimina.
+  La excepción es `PolicyAcceptance` (`CASCADE`): su constancia no tiene a quién referirse sin la
+  cuenta, y activarla no debe impedir eliminar la creada por error que nunca inició sesión.
   La cuenta expone `has_signed_in` para que el frontend sepa si ofrecer eliminar.
 - **Eliminar una finca sigue el mismo patrón:** sus parcelas se eliminan con ella si ninguna
   tiene registros; si alguna los tiene, `409 farm_has_records` y no se borra nada. `plots` lo
@@ -885,6 +887,23 @@ al lado, el modelo de datos está en `specs/arquitectura/001-modelo-datos-domini
   validan con una tolerancia de reloj de 10 s (`SIMPLE_JWT["LEEWAY"]`): un reloj que se corrige
   hacia atrás (el de WSL2 lo hace cada ~30 s) deja un token recién emitido con `iat` en el futuro,
   y PyJWT lo rechaza con `401` sin ella.
+- **Política de tratamiento de datos.** La versión vigente es `PRIVACY_POLICY_VERSION`
+  (`apps/common/privacy.py`); el texto lo muestra el frontend, así que un cambio importante sube la
+  versión en los dos lados y se vuelve a pedir la aceptación. Quien envía otra versión recibe
+  `409 policy_version_outdated`.
+  - **Cuentas:** `POST /api/auth/activation/confirm` exige `accepted_policy_version` y guarda la
+    constancia (`PolicyAcceptance`: cuenta, versión, fecha y origen) en la misma transacción que la
+    contraseña. Una cuenta ya activa acepta con `POST /api/auth/privacy-policy/acceptance`
+    (`{version}`, `204`, repetirlo conserva la primera). La sesión trae `policy_accepted` y
+    `policy_version`. La API no se bloquea a quien no ha aceptado: la barrera es la pantalla del
+    frontend. Restablecer la contraseña no pide nada.
+  - **Personas sin cuenta:** el alta de un productor o de un comprador exige
+    `data_authorization: true` (quien registra declara que la obtuvo) y guarda versión, fecha y
+    quién (`DataAuthorizationRecord`, `apps/common/data_authorization.py`). Editar no la pide. Los
+    registros anteriores quedan vacíos: no se les inventa una autorización. La columna de versión
+    tiene valor por defecto en la base, para que una versión anterior del código pueda insertar
+    durante un despliegue.
+  - En el admin, las constancias son de solo lectura.
 - **CSRF en toda petición que modifica datos:** `POST`, `PUT`, `PATCH` y `DELETE` exigen el
   header `X-CSRFToken`; el token sale de `GET /api/auth/csrf`. Se aplica en un solo lugar
   (`apps/common/csrf.py`), desde `CookieJWTAuthentication` y `CsrfProtectedMixin`.
@@ -1045,6 +1064,9 @@ uno nuevo se queda sin él. Las reglas comunes viven en `apps/common/admin.py`:
   la asociación y le envía la activación; se niega si ya existe una. Uso:
   `python manage.py create_association_admin --email a@b.com --document-type CC
   --identity-document 1234567 --first-name Ana --last-name Gómez`.
+- **`seed_demo_data`** deja a las cuentas de demostración con la política de datos aceptada y a
+  sus productores y compradores con la autorización declarada, para que la demostración no empiece
+  por la pantalla de aceptación.
 - **`seed_demo_data`** (management command) carga productores, fincas, parcelas y fichas
   inventados y deja cuentas con contraseña pública, la misma que muestra la pantalla de inicio de
   sesión del frontend: `administrador@example.com`, `productor@example.com`, `capataz@example.com`

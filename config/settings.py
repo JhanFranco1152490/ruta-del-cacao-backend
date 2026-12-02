@@ -140,7 +140,7 @@ else:
 
 AUTH_PASSWORD_VALIDATORS = [
     {
-        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+        "NAME": "apps.accounts.auth.validators.PersonalDataSimilarityValidator",
         # Por defecto compara con username, nombre y correo; el documento también es un dato
         # que un tercero puede conocer.
         "OPTIONS": {

@@ -42,7 +42,9 @@ class Journey:
         self.other_farm = FarmFactory(producer=self.producer, number=3)
         self.plot = characterized_plot(farm=self.farm, number=5, name="Lote del río")
         self.owner = make_producer_owner(self.producer)
-        self.start = timezone.now() - timedelta(days=40)
+        # A mediodía, para que las horas sumadas a un día no lo cambien al correr de noche.
+        noon = timezone.localtime().replace(hour=12, minute=0, second=0, microsecond=0)
+        self.start = noon - timedelta(days=40)
 
     def day(self, days, hours=0):
         return self.start + timedelta(days=days, hours=hours)

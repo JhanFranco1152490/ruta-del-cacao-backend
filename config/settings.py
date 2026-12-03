@@ -167,6 +167,10 @@ AUTH_USER_MODEL = "accounts.User"
 # Cuántos proxies de confianza hay delante de la app. DRF lo usa (NUM_PROXIES) para leer la IP
 # real desde X-Forwarded-For contando desde la derecha; con 0 se usa REMOTE_ADDR tal cual.
 TRUSTED_PROXY_COUNT = config("TRUSTED_PROXY_COUNT", default=0, cast=int)
+# Cabecera en la que el proxy de borde entrega la IP del cliente. Sirve cuando hay varios saltos
+# delante y no se puede saber cuántos contar en X-Forwarded-For. Solo se define si toda petición
+# pasa por un proxy que la sobrescribe: si no, el cliente puede inventarse su IP.
+CLIENT_IP_HEADER = config("CLIENT_IP_HEADER", default="")
 
 AUTHENTICATION_BACKENDS = [
     # axes va primero: corta el intento si la pareja usuario + IP está bloqueada.

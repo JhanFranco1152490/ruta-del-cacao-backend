@@ -183,7 +183,9 @@ El `Procfile` corre `migrate`, `flushexpiredtokens` y `collectstatic` antes de l
   (permisos de indicadores, reportes, QR y bitácora, y las columnas que la bitácora usa);
 - **antes de imprimir códigos QR**, dejar `FRONTEND_URL` en el dominio definitivo: la dirección queda
   impresa en los sacos;
-- revisar `TRUSTED_PROXY_COUNT`: el límite de la página pública es por la IP del cliente;
+- configurar de dónde sale la IP del cliente, de la que dependen los límites y el bloqueo de
+  acceso: `TRUSTED_PROXY_COUNT` o, detrás de una red de borde como Cloudflare,
+  `CLIENT_IP_HEADER=CF-Connecting-IP`;
 - si aún no existe, crear el servicio cron de `evaluate_alerts` (ver arriba).
 
 **Al pasar el sprint 2 a un entorno:** `migrate` (los empleados que ya existían quedan sin alcance

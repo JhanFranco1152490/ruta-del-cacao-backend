@@ -5,12 +5,14 @@ from rest_framework import serializers
 
 from apps.common.choices import DocumentType
 from apps.common.ownership import reaches_all_farms
+from apps.common.privacy import PRIVACY_POLICY_VERSION
 from apps.common.validators import strip_document_separators, validate_document_digits
 
 from ..access import roles_of
 from ..models import User
 from ..users.activation import user_from_activation_link
 from ..users.serializers import AccountFarmSerializer, AccountRoleSerializer
+from .privacy import has_accepted_current_policy
 from .services import user_from_reset_link
 
 
@@ -85,12 +87,17 @@ class PasswordResetConfirmSerializer(NewPasswordSerializer):
 class ActivationConfirmSerializer(NewPasswordSerializer):
     uid = serializers.CharField(max_length=64, write_only=True)
     token = serializers.CharField(max_length=128, write_only=True)
+    accepted_policy_version = serializers.CharField(max_length=16, write_only=True)
 
     def validate(self, attrs):
         user = user_from_activation_link(attrs["uid"], attrs["token"])
         self.validate_new_password_against(user, attrs)
         attrs["user"] = user
         return attrs
+
+
+class PolicyAcceptanceSerializer(serializers.Serializer):
+    version = serializers.CharField(max_length=16, write_only=True)
 
 
 class SessionUserSerializer(serializers.ModelSerializer):
@@ -104,6 +111,10 @@ class SessionUserSerializer(serializers.ModelSerializer):
     # selectores de finca; el servidor aplica el alcance por su cuenta en cada petición.
     farms = AccountFarmSerializer(many=True, read_only=True)
     all_farms = serializers.SerializerMethodField()
+    # Si falta aceptar la política de datos vigente, y cuál es: la interfaz la pide antes de
+    # seguir, y el servidor no bloquea las demás peticiones.
+    policy_accepted = serializers.SerializerMethodField()
+    policy_version = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -118,7 +129,15 @@ class SessionUserSerializer(serializers.ModelSerializer):
             "is_superuser",
             "farms",
             "all_farms",
+            "policy_accepted",
+            "policy_version",
         ]
+
+    def get_policy_accepted(self, user) -> bool:
+        return has_accepted_current_policy(user)
+
+    def get_policy_version(self, user) -> str:
+        return PRIVACY_POLICY_VERSION
 
     def get_all_farms(self, user) -> bool:
         return user.is_superuser or (user.producer_id is not None and reaches_all_farms(user))

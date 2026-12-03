@@ -13,6 +13,7 @@ from apps.common.schema import error_responses
 from apps.common.serializers import DetailSerializer
 
 from ..exceptions import SessionExpired
+from ..models import PolicyAcceptance
 from ..requests import request_id_from
 from ..throttles import (
     ActivationConfirmThrottle,
@@ -23,12 +24,14 @@ from ..throttles import (
 )
 from ..users.activation import confirm_activation
 from .cookies import clear_auth_cookies, set_auth_cookies
+from .privacy import accept_policy
 from .serializers import (
     ActivationConfirmSerializer,
     CsrfTokenSerializer,
     LoginSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
+    PolicyAcceptanceSerializer,
     ProfileSerializer,
     SessionSerializer,
 )
@@ -131,6 +134,22 @@ class ProfileView(APIView):
         return Response(ProfileSerializer(request.user).data)
 
 
+class PolicyAcceptanceView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        request=PolicyAcceptanceSerializer,
+        responses={204: None, **error_responses(400, 401, 403, 409)},
+    )
+    def post(self, request):
+        serializer = PolicyAcceptanceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        accept_policy(
+            request.user, serializer.validated_data["version"], PolicyAcceptance.Source.SESSION
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 RESET_REQUESTED_DETAIL = (
     "Si el correo está registrado, recibirás instrucciones para restablecer tu contraseña."
 )
@@ -178,13 +197,17 @@ class ActivationConfirmView(CsrfProtectedMixin, APIView):
 
     @extend_schema(
         request=ActivationConfirmSerializer,
-        responses={204: None, **error_responses(400, 403, 429)},
+        responses={204: None, **error_responses(400, 403, 409, 429)},
     )
     def post(self, request):
         serializer = ActivationConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         confirm_activation(
-            data["user"], data["token"], data["new_password"], request_id_from(request)
+            data["user"],
+            data["token"],
+            data["new_password"],
+            request_id_from(request),
+            data["accepted_policy_version"],
         )
         return Response(status=status.HTTP_204_NO_CONTENT)

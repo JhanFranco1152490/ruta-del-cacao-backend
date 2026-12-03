@@ -33,6 +33,12 @@ class AccountLocked(ApiError):
     default_code = "account_locked"
 
 
+class PolicyVersionOutdated(ApiError):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "La política de datos cambió. Recarga la página y revísala de nuevo."
+    default_code = "policy_version_outdated"
+
+
 class ExceedsOwnPermissions(ApiError):
     """Conceder, asignar o administrar más de lo que se tiene (nadie da lo que no tiene).
 

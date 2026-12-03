@@ -13,9 +13,11 @@ from django.db import transaction
 from django.test.utils import override_settings
 from django.utils import timezone
 
+from apps.accounts.auth.privacy import accept_policy
 from apps.accounts.events import record_account_event
-from apps.accounts.models import AccountManagementEvent, User
+from apps.accounts.models import AccountManagementEvent, PolicyAcceptance, User
 from apps.accounts.system_roles import ADMINISTRATOR, PRODUCER, get_system_role
+from apps.common.privacy import PRIVACY_POLICY_VERSION
 from apps.crops.models import CacaoVariety
 from apps.crops.services import save_characterization
 from apps.farms.services import create_farm
@@ -128,6 +130,9 @@ def _restore_account(user: User, role_code: str) -> None:
     user.set_password(DEMO_PASSWORD)
     user.save(update_fields=["is_active", "password"])
     user.groups.add(get_system_role(role_code).group)
+    # Las cuentas públicas de demostración no pasan por la activación: sin esto cada visita
+    # empezaría por la pantalla de aceptación.
+    accept_policy(user, PRIVACY_POLICY_VERSION, PolicyAcceptance.Source.SESSION)
 
 
 def _producer_exists(definition: dict) -> bool:
@@ -139,7 +144,7 @@ def _producer_exists(definition: dict) -> bool:
 
 def _create_producer_with_records(definition: dict) -> None:
     data = {name: value for name, value in definition.items() if name not in ("farms", "status")}
-    producer = create_producer(data)
+    producer = create_producer(data, authorized_by=_demo_admin())
     account = User.objects.get(producer=producer, groups__role__code=PRODUCER)
     for farm_definition in definition["farms"]:
         _create_farm_with_plots(account, farm_definition)

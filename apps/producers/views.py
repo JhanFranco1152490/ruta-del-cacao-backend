@@ -14,6 +14,7 @@ from .filters import ProducerFilter
 from .models import Producer
 from .serializers import (
     ProducerConflictErrorSerializer,
+    ProducerCreateSerializer,
     ProducerDeleteSerializer,
     ProducerDetailSerializer,
     ProducerListSerializer,
@@ -39,7 +40,7 @@ from .services import (
         responses={200: ProducerDetailSerializer, **error_responses(401, 403, 404)}
     ),
     create=extend_schema(
-        request=ProducerSerializer,
+        request=ProducerCreateSerializer,
         responses={
             201: ProducerDetailSerializer,
             409: ProducerConflictErrorSerializer,
@@ -108,9 +109,11 @@ class ProducerViewSet(GenericViewSet):
         return Response(ProducerSerializer(get_producer(pk)).data)
 
     def create(self, request):
-        serializer = ProducerSerializer(data=request.data)
+        serializer = ProducerCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        producer = create_producer(serializer.validated_data)
+        data = dict(serializer.validated_data)
+        del data["data_authorization"]
+        producer = create_producer(data, authorized_by=request.user)
         return Response(
             ProducerSerializer(producer).data,
             status=status.HTTP_201_CREATED,

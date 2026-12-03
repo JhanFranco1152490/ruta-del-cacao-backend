@@ -39,6 +39,25 @@ class RequireVersionedChangeMixin:
         return attrs
 
 
+class DataAuthorizationField(serializers.BooleanField):
+    # La declaración de que el titular autorizó el tratamiento de sus datos: se exige confirmada
+    # al registrar y no se guarda como tal (queda la constancia, ver `data_authorization.py`).
+
+    MESSAGE = "Confirma que el titular autorizó el tratamiento de sus datos."
+
+    def __init__(self, **kwargs):
+        super().__init__(
+            write_only=True,
+            error_messages={"required": self.MESSAGE, "null": self.MESSAGE},
+            validators=[self._require_confirmation],
+            **kwargs,
+        )
+
+    def _require_confirmation(self, value):
+        if value is not True:
+            raise serializers.ValidationError(self.MESSAGE)
+
+
 class DepartmentSerializer(serializers.Serializer):
     code = serializers.CharField()
     name = serializers.CharField()

@@ -34,10 +34,28 @@ class BuyerAdmin(ServiceAdminMixin, admin.ModelAdmin):
         "producer__first_name__unaccent",
         "producer__last_name__unaccent",
     )
-    readonly_fields = ("producer", "version", "created_at", "updated_at")
+    readonly_fields = (
+        "producer",
+        "version",
+        "created_at",
+        "updated_at",
+        "data_authorization_version",
+        "data_authorization_at",
+        "data_authorization_by",
+    )
     fieldsets = (
         (None, {"fields": ("producer", *CONTENT_FIELDS, "expected_version")}),
         ("Registro", {"fields": ("version", "created_at", "updated_at")}),
+        (
+            "Autorización de datos",
+            {
+                "fields": (
+                    "data_authorization_version",
+                    "data_authorization_at",
+                    "data_authorization_by",
+                )
+            },
+        ),
     )
 
     def get_queryset(self, request):

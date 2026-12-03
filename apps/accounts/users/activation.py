@@ -12,9 +12,10 @@ from rest_framework import status
 
 from apps.common.exceptions import ApiError
 
+from ..auth.privacy import accept_policy
 from ..emails import send_activation_email
 from ..events import record_account_event
-from ..models import AccountManagementEvent, User
+from ..models import AccountManagementEvent, PolicyAcceptance, User
 
 ACTIVATION_TOKEN_TIMEOUT = 60 * 60 * 72  # 72 horas
 
@@ -102,13 +103,17 @@ def user_from_activation_link(uid: str, token: str) -> User:
 
 
 @transaction.atomic
-def confirm_activation(user, token: str, new_password: str, request_id) -> None:
+def confirm_activation(
+    user, token: str, new_password: str, request_id, policy_version: str
+) -> None:
     # El enlace ya se validó fuera de la transacción; con dos confirmaciones simultáneas ambas
     # lo darían por bueno. Bloquear la fila y volver a validar deja pasar solo a la primera: al
     # fijar la contraseña, el token de la segunda deja de servir.
     user = User.objects.select_for_update().filter(pk=user.pk, is_active=True).first()
     if user is None or not activation_token_generator.check_token(user, token):
         raise InvalidActivationToken()
+    # Antes de la contraseña: con una versión vieja no cambia nada y el enlace sigue sirviendo.
+    accept_policy(user, policy_version, PolicyAcceptance.Source.ACTIVATION)
     user.set_password(new_password)
     user.save(update_fields=["password"])
     # Quien abre su enlace y fija la contraseña es la propia cuenta, aunque aún no tenga sesión.

@@ -5,6 +5,8 @@ from django.core import mail
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.common.privacy import PRIVACY_POLICY_VERSION
+
 from .factories import DEFAULT_PASSWORD
 
 LOGIN_URL = "/api/auth/login"
@@ -79,14 +81,15 @@ def reset_password(client, email, new_password):
     return confirm_reset(client, uid, token, new_password)
 
 
-def confirm_activation_request(client, uid, token, password, confirmation=None):
-    return client.post(
-        ACTIVATION_CONFIRM_URL,
-        {
-            "uid": uid,
-            "token": token,
-            "new_password": password,
-            "new_password_confirmation": confirmation or password,
-        },
-        format="json",
-    )
+def confirm_activation_request(
+    client, uid, token, password, confirmation=None, policy_version=PRIVACY_POLICY_VERSION
+):
+    body = {
+        "uid": uid,
+        "token": token,
+        "new_password": password,
+        "new_password_confirmation": confirmation or password,
+    }
+    if policy_version is not None:
+        body["accepted_policy_version"] = policy_version
+    return client.post(ACTIVATION_CONFIRM_URL, body, format="json")

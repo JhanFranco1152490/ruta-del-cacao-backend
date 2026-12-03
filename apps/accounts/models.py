@@ -252,3 +252,26 @@ class AccountManagementEvent(models.Model):
         indexes = [
             models.Index(fields=["producer_ref", "occurred_at"], name="accounts_event_prod_idx")
         ]
+
+
+class PolicyAcceptance(models.Model):
+    """La constancia de que una cuenta aceptó una versión de la política de datos."""
+
+    class Source(models.TextChoices):
+        ACTIVATION = "activation", "Al activar la cuenta"
+        SESSION = "session", "Con la sesión iniciada"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # CASCADE: solo se elimina una cuenta creada por error, que nunca inició sesión; su
+    # constancia no tiene a quién referirse sin ella.
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="policy_acceptances")
+    version = models.CharField(max_length=16)
+    accepted_at = models.DateTimeField(auto_now_add=True)
+    source = models.CharField(max_length=16, choices=Source.choices)
+
+    class Meta:
+        ordering = ["-accepted_at"]
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(fields=["user", "version"], name="policy_acceptance_unique")
+        ]

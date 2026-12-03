@@ -17,6 +17,7 @@ VALID_DATA = {
     "municipality_code": "54001",
     "joined_on": "2026-09-21",
     "email": "ana@example.com",
+    "data_authorization": True,
 }
 
 
